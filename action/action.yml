@@ -50,7 +50,7 @@ inputs:
     description: "Webhook head SHA; a stale event exits before model execution."
     required: false
   model:
-    description: "Required OpenAI model id: gpt-6-astra, gpt-6.1-sol, gpt-6-sol, or gpt-6-luna."
+    description: "Required OpenAI model id: gpt-6-astra, gpt-6.2-sol, gpt-6.1-sol, gpt-6-sol, or gpt-6-luna."
     required: true
   effort:
     description: 'Reasoning effort: "low", "medium", "high", "xhigh", or "max".'
@@ -69,7 +69,7 @@ inputs:
     required: false
     default: "1.00"
   priority:
-    description: 'Processing priority: omit to use the OpenAI project setting, "default" for Standard, "fast" for Fast, or "ultrafast" for GPT-6 Astra and GPT-6.1 Sol. All tiers use the same spending cap.'
+    description: 'Processing priority: omit to use the OpenAI project setting, "default" for Standard, "fast" for Fast, or "ultrafast" for GPT-6 Astra, GPT-6.2 Sol, and GPT-6.1 Sol. All tiers use the same spending cap.'
     required: false
   guidance-file:
     description: "Optional committed repository guidance file."

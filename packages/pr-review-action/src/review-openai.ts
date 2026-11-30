@@ -84,7 +84,7 @@ const MAX_OUTPUT_TOKENS = 32_000;
 // Responses web search bills $0.01 per search, at every tier.
 // https://developers.openai.com/api/docs/pricing#built-in-tools
 const WEB_SEARCH_COST_MICROUSD = 10_000;
-const PRICING_VERSION = "openai-2026-10-13";
+const PRICING_VERSION = "openai-2026-11-30";
 
 interface Pricing {
   readonly label: string;
@@ -105,6 +105,14 @@ const modelPricing: Readonly<Record<string, Pricing>> = {
     read: 100,
     write: 1_250,
     output: 5_000,
+  },
+  "gpt-6.2-sol": {
+    label: "GPT-6.2 Sol",
+    url: "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+    input: 200,
+    read: 10,
+    write: 250,
+    output: 1_000,
   },
   "gpt-6.1-sol": {
     label: "GPT-6.1 Sol",
@@ -132,6 +140,8 @@ const modelPricing: Readonly<Record<string, Pricing>> = {
   },
 };
 
+const ULTRAFAST_MODELS = new Set(["gpt-6-astra", "gpt-6.2-sol", "gpt-6.1-sol"]);
+
 export const reviewModelPricing = (
   model: string,
   tier: ReviewServiceTier = "default",
@@ -139,8 +149,8 @@ export const reviewModelPricing = (
   const standard = Object.hasOwn(modelPricing, model) ? modelPricing[model] : undefined;
 
   if (standard === undefined || tier === "default") return standard;
-  if (tier === "ultrafast" && model !== "gpt-6-astra" && model !== "gpt-6.1-sol") return undefined;
-  // The pinned card prices Fast at 2x Standard and Ultrafast at 6x Standard.
+  if (tier === "ultrafast" && !ULTRAFAST_MODELS.has(model)) return undefined;
+  // Reserve Fast at 2x Standard and Ultrafast at the 6x post-promotional cap (3x through 2027-02-28 for GPT-6.2 Sol).
   const multiplier = tier === "ultrafast" ? 6 : 2;
 
   return {
