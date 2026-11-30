@@ -1,5 +1,13 @@
 # @yielded/agent-platform-node
 
+## 0.1.0-beta.193
+
+### Patch Changes
+
+- Updated dependencies [[`332f527`](https://github.com/yielded-dev/agent/commit/332f527d00b322f6fe0f01c77c06f5e0e519adc3)]:
+  - @yielded/agent@0.1.0-beta.193
+  - @yielded/agent-storage-sqlite@0.1.0-beta.193
+
 ## 0.1.0-beta.192
 
 ### Patch Changes
