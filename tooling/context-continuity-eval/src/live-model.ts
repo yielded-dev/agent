@@ -253,18 +253,16 @@ export const makeLiveClient = Effect.fn("ContextContinuity.makeLiveClient")(func
     );
 
     // Settle at the reported tier, allowing cheaper fallback tiers and the Fast alias.
-    // Keep the stricter pre-dispatch reservation until provider usage is verified.
+    // Keep the stricter pre-dispatch reservation until provider model, tier, and usage are verified.
     const chargedPrice =
-      response.service_tier === undefined || response.service_tier === null
-        ? price
-        : response.service_tier === "default"
-          ? standardPrice
-          : options.serviceTier === "ultrafast" &&
-              (response.service_tier === "fast" || response.service_tier === "priority")
-            ? fastPrice
-            : options.serviceTier === "ultrafast" && response.service_tier === "ultrafast"
-              ? price
-              : undefined;
+      response.service_tier === "default"
+        ? standardPrice
+        : options.serviceTier === "ultrafast" &&
+            (response.service_tier === "fast" || response.service_tier === "priority")
+          ? fastPrice
+          : options.serviceTier === "ultrafast" && response.service_tier === "ultrafast"
+            ? price
+            : undefined;
 
     const cost =
       chargedPrice === undefined
@@ -276,13 +274,14 @@ export const makeLiveClient = Effect.fn("ContextContinuity.makeLiveClient")(func
           );
 
     if (
+      response.model !== options.model ||
       chargedPrice === undefined ||
       usage.input_tokens > reservation.tokens ||
       usage.output_tokens > MAX_OUTPUT_TOKENS ||
       cost > reservation.cost
     )
       return yield* refuse(
-        `Provider usage or service tier escaped the preflight reservation (input=${String(usage.input_tokens)}/${String(reservation.tokens)}, output=${String(usage.output_tokens)}/${String(MAX_OUTPUT_TOKENS)}, cost=${String(cost)}/${String(reservation.cost)}, tier=${response.service_tier ?? "omitted"}/${options.serviceTier})`,
+        `Provider usage or service tier escaped the preflight reservation (model=${response.model}/${options.model}, input=${String(usage.input_tokens)}/${String(reservation.tokens)}, output=${String(usage.output_tokens)}/${String(MAX_OUTPUT_TOKENS)}, cost=${String(cost)}/${String(reservation.cost)}, tier=${response.service_tier ?? "omitted"}/${options.serviceTier})`,
       );
     const before = yield* Ref.get(state);
 

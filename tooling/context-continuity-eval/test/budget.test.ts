@@ -48,6 +48,7 @@ const runSettledCalls = (options: {
   readonly serviceTier: ServiceTier;
   readonly preflightTokens: number;
   readonly responses: ReadonlyArray<{
+    readonly model?: string;
     readonly serviceTier: string | undefined;
     readonly inputTokens: number;
     readonly cachedTokens?: number;
@@ -242,4 +243,28 @@ it("refuses more expensive service tiers and input usage above the preflight res
   expect(higherInput.usage.completedCalls).toBe(0);
   expect(higherInput.usage.reservedCostMicrousd).toBeGreaterThan(0);
   expect(higherInput.failure).toContain("input=1001/1000");
+
+  const omittedTier = await runSettledCalls({
+    serviceTier: "default",
+    preflightTokens: 1_000,
+    responses: [{ serviceTier: undefined, inputTokens: 999, outputTokens: 50 }],
+  });
+
+  expect(Exit.isFailure(omittedTier.exits[0]!)).toBe(true);
+  expect(omittedTier.usage.completedCalls).toBe(0);
+  expect(omittedTier.usage.reservedCostMicrousd).toBeGreaterThan(0);
+  expect(omittedTier.failure).toContain("tier=omitted/default");
+
+  const differentModel = await runSettledCalls({
+    serviceTier: "ultrafast",
+    preflightTokens: 1_000,
+    responses: [
+      { model: "gpt-6-astra", serviceTier: "fast", inputTokens: 1_000, outputTokens: 50 },
+    ],
+  });
+
+  expect(Exit.isFailure(differentModel.exits[0]!)).toBe(true);
+  expect(differentModel.usage.completedCalls).toBe(0);
+  expect(differentModel.usage.reservedCostMicrousd).toBeGreaterThan(0);
+  expect(differentModel.failure).toContain("model=gpt-6-astra/gpt-6.1-sol");
 });
