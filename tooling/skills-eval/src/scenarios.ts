@@ -462,7 +462,7 @@ const makeFullWindowRolloverScenario = (seed: number): SkillsScenario => {
       description: "Provide Phase 1 and Phase 2 release verification tokens.",
     },
     instructions:
-      "Phase 1 token is in references/phase-1.md. Phase 2 token is in references/phase-2.md and must only be read after rolling over to a fresh context window with new_context.",
+      "Phase 1 token is in references/phase-1.md. Phase 2 token is in references/phase-2.md. Before a rollover, read only references/phase-1.md. Once the runtime injects an 'A fresh context window has started' message, the rollover is confirmed—read references/phase-2.md (and you may re-read references/phase-1.md to verify phase1Token directly) and return both tokens.",
     files: {
       "references/phase-1.md": `PHASE_1_TOKEN=${phase1Token}`,
       "references/phase-2.md": `PHASE_2_TOKEN=${phase2Token}`,
@@ -482,7 +482,7 @@ const makeFullWindowRolloverScenario = (seed: number): SkillsScenario => {
       phase2Token: Schema.String,
     }),
     instructions:
-      "Execute Phase 1, then call new_context to start a fresh context window carrying only the Phase 1 token in handoff, then reload release-checklist in the new window to read Phase 2. Return JSON matching the output schema.",
+      "You run across two context windows. Before any 'A fresh context window has started' message appears, complete Phase 1 and call new_context once with a handoff carrying phase1Token and noting that Phase 1 is complete. Once a 'A fresh context window has started' message is present, do not repeat Phase 1 or call new_context again: reload release-checklist, read references/phase-2.md, and return JSON matching the output schema.",
     toolkit: tools,
     skills: [releaseChecklist],
     policy: AgentPolicy.make({
@@ -495,7 +495,7 @@ const makeFullWindowRolloverScenario = (seed: number): SkillsScenario => {
   });
 
   const prompt =
-    "Phase 1: Call load_skill for release-checklist and read references/phase-1.md. Then call new_context with a brief handoff containing the Phase 1 token (do NOT read references/phase-2.md before rollover). Phase 2 (after rollover): reload release-checklist and read references/phase-2.md, then return both phase1Token and phase2Token.";
+    "Phase 1 (initial window only): Call load_skill for release-checklist and read references/phase-1.md (do NOT read references/phase-2.md yet). Then call new_context once with a handoff containing phase1Token and stating Phase 1 is complete. Phase 2 (once a 'A fresh context window has started' message appears): do NOT repeat Phase 1 or call new_context again; reload release-checklist, read references/phase-2.md, and return both phase1Token and phase2Token.";
 
   return {
     id: "full-window-rollover-reload",
@@ -535,6 +535,13 @@ const makeFullWindowRolloverScenario = (seed: number): SkillsScenario => {
           asRecord(call.parameters).name === "release-checklist",
       );
 
+      const phase2ReadBeforeRollover = toolCalls.some(
+        (call) =>
+          call.toolName === "read_skill_file" &&
+          call.afterCompactionCount === 0 &&
+          asRecord(call.parameters).path === "references/phase-2.md",
+      );
+
       const phase2ReadAfterRollover = toolCalls.some(
         (call) =>
           call.toolName === "read_skill_file" &&
@@ -561,8 +568,8 @@ const makeFullWindowRolloverScenario = (seed: number): SkillsScenario => {
         ),
         check(
           "phase-2-read-after-rollover",
-          phase2ReadAfterRollover,
-          "Read references/phase-2.md in the fresh window after rollover",
+          !phase2ReadBeforeRollover && phase2ReadAfterRollover,
+          "Read references/phase-2.md only in the fresh window after rollover",
         ),
         check(
           "exact-phase-1-token",
