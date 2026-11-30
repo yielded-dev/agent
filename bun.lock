@@ -632,6 +632,24 @@
         "vite-plus": "catalog:",
       },
     },
+    "tooling/skills-eval": {
+      "name": "@yielded/agent-example-skills-eval",
+      "version": "0.0.0",
+      "dependencies": {
+        "@effect/ai-openai": "catalog:",
+        "@effect/platform-node": "catalog:",
+        "@yielded/agent": "workspace:*",
+        "effect": "catalog:",
+      },
+      "devDependencies": {
+        "@effect/vitest": "catalog:",
+        "@types/node": "catalog:",
+        "typescript": "catalog:",
+        "vite": "catalog:",
+        "vite-plus": "catalog:",
+        "vitest": "catalog:",
+      },
+    },
   },
   "trustedDependencies": [
     "@typescript/typescript-aix-ppc64",
@@ -1920,6 +1938,8 @@
     "@yielded/agent-example-sandbox": ["@yielded/agent-example-sandbox@workspace:examples/sandbox"],
 
     "@yielded/agent-example-semantic-memory-eval": ["@yielded/agent-example-semantic-memory-eval@workspace:tooling/semantic-memory-eval"],
+
+    "@yielded/agent-example-skills-eval": ["@yielded/agent-example-skills-eval@workspace:tooling/skills-eval"],
 
     "@yielded/agent-example-travel-planner": ["@yielded/agent-example-travel-planner@workspace:examples/travel-planner"],
 

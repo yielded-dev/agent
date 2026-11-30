@@ -277,6 +277,10 @@ export default defineConfig({
         cache: false,
         command: "node tooling/context-continuity-eval/src/main.ts",
       },
+      "skills-eval": {
+        cache: false,
+        command: "node tooling/skills-eval/src/main.ts",
+      },
       "release:checked-publish": {
         cache: false,
         command: "vp run --no-cache release:publish --check-continuity --check-checkout",

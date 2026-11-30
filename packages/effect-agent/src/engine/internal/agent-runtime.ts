@@ -4,7 +4,6 @@ import * as Model from "effect/ai/Model";
 import * as Prompt from "effect/ai/Prompt";
 import * as Response from "effect/ai/Response";
 import * as ResponseIdTracker from "effect/ai/ResponseIdTracker";
-import type * as Skill from "effect/ai/Skill";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 import * as Arr from "effect/Array";
@@ -29,7 +28,6 @@ import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
-import * as SchemaGetter from "effect/SchemaGetter";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -1093,23 +1091,7 @@ const deferredToolParameterToolkit = <Tools extends Record<string, Tool.Any>>(
 
       if (cached !== undefined) return cached;
 
-      const deferred = tool.setParameters(
-        Schema.declareConstructor<unknown>()(
-          [],
-          () => (input) =>
-            Schema.decodeUnknownEffect(Schema.toEncoded(tool.parametersSchema))(input).pipe(
-              Effect.orElseSucceed(() => input),
-            ),
-          {
-            description: Tool.getDescription(tool),
-            toCodecJson: () =>
-              Schema.link<unknown>()(Schema.toEncoded(tool.parametersSchema), {
-                decode: SchemaGetter.passthrough(),
-                encode: SchemaGetter.passthrough(),
-              }),
-          },
-        ),
-      );
+      const deferred = tool.setParameters(Schema.toEncoded(tool.parametersSchema));
 
       deferredParameterTools.set(tool, deferred);
 
@@ -4686,7 +4668,6 @@ const makeInitialPrompt = (
   instructions: Prompt.RawInput,
   inputPrompt: Prompt.RawInput,
   history: Prompt.Prompt,
-  skills: ReadonlyArray<Skill.Skill>,
 ): Effect.Effect<Prompt.Prompt, AgentInputError> =>
   Effect.suspend(() =>
     Effect.try({
@@ -4703,20 +4684,6 @@ const makeInitialPrompt = (
         return Prompt.fromMessages([
           ...history.content,
           ...instructionPrompt.content,
-          ...(skills.length === 0
-            ? []
-            : [
-                Prompt.systemMessage({
-                  content:
-                    "When a skill matches the task, call load_skill and follow its instructions within existing permissions. Loading does not execute scripts.\nAvailable skills:\n" +
-                    JSON.stringify(
-                      skills.map((skill) => ({
-                        name: skill.frontmatter.name,
-                        description: skill.frontmatter.description,
-                      })),
-                    ),
-                }),
-              ]),
           ...Prompt.make(inputPrompt).content,
         ]);
       },
@@ -9053,7 +9020,7 @@ function executeWithCompletion<
 
               const prompt =
                 options.retainedContext === undefined
-                  ? yield* makeInitialPrompt(instructions, inputPrompt, context.history, skills)
+                  ? yield* makeInitialPrompt(instructions, inputPrompt, context.history)
                   : Prompt.fromMessages([
                       ...context.history.content,
                       ...options.retainedContext.content,

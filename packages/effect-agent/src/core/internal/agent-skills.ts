@@ -10,6 +10,15 @@ import { PinnedTool } from "../ToolExposure.ts";
 import { ToolExecutionClass } from "./tool-execution.ts";
 import { utf8ByteLength } from "./utf8.ts";
 
+/** Immutable model-readable snapshot captured from a native Effect Skill bundle. */
+export interface CapturedSkill {
+  readonly name: string;
+  readonly description: string;
+  readonly compatibility?: string | undefined;
+  readonly instructions: string;
+  readonly files: Readonly<Record<string, string>>;
+}
+
 export const SkillLoadResult = Schema.Struct({
   name: Schema.String,
   instructions: Schema.String,
@@ -53,17 +62,32 @@ const readParameters = Schema.Struct({
   limit: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThan(0))),
 });
 
-const loadTool = Tool.make("load_skill", {
-  description: "Load the complete instructions and available text-file paths for a named skill.",
-  parameters: loadParameters,
-  success: SkillLoadResult,
-  failure: SkillLookupError,
-  failureMode: "return",
-})
-  .annotate(SkillTool, true)
-  .annotate(Tool.Readonly, true)
-  .annotate(PinnedTool, true)
-  .annotate(ToolExecutionClass, "readonly");
+const loadDescriptionBase =
+  "Load the complete instructions and available text-file paths for a named skill.";
+
+const loadDescriptionWithCatalog = (skills: ReadonlyArray<CapturedSkill>): string =>
+  `${loadDescriptionBase} When a skill matches the task, call load_skill and follow its instructions within existing permissions. Loading does not execute scripts.\nAvailable skills:\n` +
+  JSON.stringify(
+    skills.map((skill) => ({
+      name: skill.name,
+      description: skill.description,
+    })),
+  );
+
+const makeLoadTool = (description: string) =>
+  Tool.make("load_skill", {
+    description,
+    parameters: loadParameters,
+    success: SkillLoadResult,
+    failure: SkillLookupError,
+    failureMode: "return",
+  })
+    .annotate(SkillTool, true)
+    .annotate(Tool.Readonly, true)
+    .annotate(PinnedTool, true)
+    .annotate(ToolExecutionClass, "readonly");
+
+const loadTool = makeLoadTool(loadDescriptionBase);
 
 const readTool = Tool.make("read_skill_file", {
   description:
@@ -80,27 +104,32 @@ const readTool = Tool.make("read_skill_file", {
 
 export const skillToolkit = Toolkit.make(loadTool, readTool);
 
-const freezeJson = <A extends Schema.Json>(value: A): A => {
-  if (Array.isArray(value)) {
-    for (const item of value) freezeJson(item);
-    Object.freeze(value);
-  } else if (value !== null && typeof value === "object") {
-    for (const item of Object.values(value)) freezeJson(item);
-    Object.freeze(value);
-  }
+export type HasSkills<Skills extends ReadonlyArray<Skill.Skill> | undefined> = [
+  Exclude<Skills, undefined>,
+] extends [never]
+  ? false
+  : [Exclude<Skills, undefined>[number]] extends [never]
+    ? false
+    : true;
 
-  return value;
-};
+export type SkillToolkit<T extends Toolkit.Any, Enabled extends boolean> = Enabled extends true
+  ? Toolkit.Toolkit<
+      T["tools"] & {
+        readonly load_skill: typeof loadTool;
+        readonly read_skill_file: typeof readTool;
+      }
+    >
+  : T;
 
-const frontmatterJson = Schema.fromJsonString(Skill.Frontmatter);
-const encodeFrontmatter = Schema.encodeSync(frontmatterJson);
-const decodeFrontmatter = Schema.decodeUnknownSync(frontmatterJson);
+// Internal indexes keep binary path names for UnsupportedFile without retaining binary bytes.
+const skillFileLists = new WeakMap<CapturedSkill, ReadonlyArray<string>>();
+const skillBinaryPaths = new WeakMap<CapturedSkill, ReadonlySet<string>>();
 
 export const snapshotSkills = (
   skills: ReadonlyArray<Skill.Skill> | undefined,
-): ReadonlyArray<Skill.Skill> => {
+): ReadonlyArray<CapturedSkill> => {
   const names = new Set<string>();
-  const snapshots: Array<Skill.Skill> = [];
+  const snapshots: Array<CapturedSkill> = [];
 
   for (const input of skills ?? []) {
     const skill = Schema.decodeSync(Skill.Skill)(input);
@@ -115,32 +144,31 @@ export const snapshotSkills = (
     }
     names.add(skill.frontmatter.name);
     if (skill.frontmatter["disable-model-invocation"] === true) continue;
-    const files: Record<string, string | Uint8Array> = {};
+
+    const textFiles: Record<string, string> = {};
+    const binaryPaths = new Set<string>();
 
     for (const [path, value] of Object.entries(skill.files)) {
       if (typeof value === "string") {
-        Object.defineProperty(files, path, { value, enumerable: true });
+        textFiles[path] = value;
       } else {
-        const bytes = new Uint8Array(value);
-
-        Object.defineProperty(files, path, {
-          get: () => new Uint8Array(bytes),
-          enumerable: true,
-        });
+        binaryPaths.add(path);
       }
     }
-    const frontmatter = freezeJson(decodeFrontmatter(encodeFrontmatter(skill.frontmatter)));
 
-    const snapshot = Skill.make({
-      frontmatter,
+    const snapshot: CapturedSkill = Object.freeze({
+      name: skill.frontmatter.name,
+      description: skill.frontmatter.description,
+      ...(skill.frontmatter.compatibility === undefined
+        ? {}
+        : { compatibility: skill.frontmatter.compatibility }),
       instructions: skill.instructions,
-      files,
+      files: Object.freeze(textFiles),
     });
 
-    // NOTE: class validation materializes Record properties; restore copy-on-read bytes afterward.
-    Object.defineProperty(snapshot, "files", { value: Object.freeze(files), enumerable: true });
-    Object.defineProperty(snapshot, "frontmatter", { value: frontmatter, enumerable: true });
-    snapshots.push(Object.freeze(snapshot));
+    skillFileLists.set(snapshot, Object.freeze(Object.keys(textFiles).sort()));
+    if (binaryPaths.size > 0) skillBinaryPaths.set(snapshot, binaryPaths);
+    snapshots.push(snapshot);
   }
 
   return Object.freeze(snapshots);
@@ -148,7 +176,7 @@ export const snapshotSkills = (
 
 export const withSkillTools = (
   toolkit: Toolkit.Any,
-  skills: ReadonlyArray<Skill.Skill>,
+  skills: ReadonlyArray<CapturedSkill>,
 ): Toolkit.Any => {
   if (skills.length === 0) return toolkit;
   for (const name of [loadTool.name, readTool.name]) {
@@ -161,7 +189,11 @@ export const withSkillTools = (
     });
   }
 
-  return Toolkit.make(...Object.values(toolkit.tools), loadTool, readTool);
+  return Toolkit.make(
+    ...Object.values(toolkit.tools),
+    makeLoadTool(loadDescriptionWithCatalog(skills)),
+    readTool,
+  );
 };
 
 const missingSkill = () =>
@@ -180,24 +212,20 @@ const encodeLoad = Schema.encodeSync(Schema.fromJsonString(SkillLoadResult));
 const encodeRead = Schema.encodeSync(Schema.fromJsonString(SkillReadResult));
 
 export const loadSkill = (
-  skills: ReadonlyArray<Skill.Skill>,
+  skills: ReadonlyArray<CapturedSkill>,
   name: string,
   maxBytes: number,
 ): Effect.Effect<typeof SkillLoadResult.Type, SkillLookupError> =>
   Effect.suspend(() => {
-    const skill = skills.find((candidate) => candidate.frontmatter.name === name);
+    const skill = skills.find((candidate) => candidate.name === name);
 
     if (skill === undefined) return Effect.fail(missingSkill());
 
     const result = {
       name,
       instructions: skill.instructions,
-      ...(skill.frontmatter.compatibility === undefined
-        ? {}
-        : { compatibility: skill.frontmatter.compatibility }),
-      files: Object.keys(skill.files)
-        .filter((path) => typeof skill.files[path] === "string")
-        .sort(),
+      ...(skill.compatibility === undefined ? {} : { compatibility: skill.compatibility }),
+      files: [...(skillFileLists.get(skill) ?? Object.keys(skill.files).sort())],
     };
 
     return utf8ByteLength(encodeLoad(result)) <= maxBytes
@@ -206,30 +234,37 @@ export const loadSkill = (
   });
 
 export const readSkillFile = (
-  skills: ReadonlyArray<Skill.Skill>,
+  skills: ReadonlyArray<CapturedSkill>,
   request: typeof readParameters.Type,
   maxBytes: number,
 ): Effect.Effect<typeof SkillReadResult.Type, SkillLookupError> =>
   Effect.suspend(() => {
-    const skill = skills.find((candidate) => candidate.frontmatter.name === request.name);
+    const skill = skills.find((candidate) => candidate.name === request.name);
 
     if (skill === undefined) return Effect.fail(missingSkill());
-    if (!Object.hasOwn(skill.files, request.path))
+
+    const content = Object.hasOwn(skill.files, request.path)
+      ? skill.files[request.path]
+      : undefined;
+
+    if (content === undefined) {
+      if (skillBinaryPaths.get(skill)?.has(request.path)) {
+        return Effect.fail(
+          SkillLookupError.make({
+            reason: "UnsupportedFile",
+            message: "Only text skill files can be read.",
+          }),
+        );
+      }
+
       return Effect.fail(
         SkillLookupError.make({
           reason: "FileNotFound",
           message: "The requested path is not a file in this skill bundle.",
         }),
       );
-    const content = skill.files[request.path];
+    }
 
-    if (typeof content !== "string")
-      return Effect.fail(
-        SkillLookupError.make({
-          reason: "UnsupportedFile",
-          message: "Only text skill files can be read.",
-        }),
-      );
     const offset = request.offset ?? 1;
     const lines = content.split("\n");
 
@@ -248,42 +283,51 @@ export const readSkillFile = (
     }
     const available = Math.min(lines.length - offset + 1, request.limit ?? lines.length);
 
-    const resultFor = (count: number): typeof SkillReadResult.Type => ({
-      name: request.name,
-      path: request.path,
-      content: lines.slice(offset - 1, offset - 1 + count).join("\n"),
-      startLine: offset,
-      endLine: offset + count - 1,
-      totalLines: lines.length,
-      nextOffset: offset + count <= lines.length ? offset + count : null,
-    });
+    // Measure the JSON envelope once (with endLine=0 (1 byte) and nextOffset=null (4 bytes)).
+    const fixedBytes =
+      utf8ByteLength(
+        encodeRead({
+          name: request.name,
+          path: request.path,
+          content: "",
+          startLine: offset,
+          endLine: 0,
+          totalLines: lines.length,
+          nextOffset: null,
+        }),
+      ) - 5;
 
-    const complete = resultFor(available);
+    let contentBytes = 0;
+    let fitted = 0;
 
-    if (utf8ByteLength(encodeRead(complete)) <= maxBytes) return Effect.succeed(complete);
+    for (let count = 1; count <= available; count += 1) {
+      const line = lines[offset - 1 + count - 1] ?? "";
+      const lineBytes = utf8ByteLength(JSON.stringify(line)) - 2;
+      const nextContentBytes = count === 1 ? lineBytes : contentBytes + 2 + lineBytes;
+      const endLineBytes = String(offset + count - 1).length;
+      const nextOffsetBytes = offset + count <= lines.length ? String(offset + count).length : 4;
 
-    let low = 1;
-    let high = available - 1;
-    let result: typeof SkillReadResult.Type | undefined;
-
-    while (low <= high) {
-      const count = Math.floor((low + high) / 2);
-      const candidate = resultFor(count);
-
-      if (utf8ByteLength(encodeRead(candidate)) <= maxBytes) {
-        result = candidate;
-        low = count + 1;
-      } else {
-        high = count - 1;
-      }
+      if (fixedBytes + endLineBytes + nextOffsetBytes + nextContentBytes > maxBytes) break;
+      contentBytes = nextContentBytes;
+      fitted = count;
     }
 
-    return result === undefined
-      ? Effect.fail(
-          SkillLookupError.make({
-            reason: "ContentTooLarge",
-            message: "The first requested line does not fit the configured tool-result limit.",
-          }),
-        )
-      : Effect.succeed(result);
+    if (fitted === 0) {
+      return Effect.fail(
+        SkillLookupError.make({
+          reason: "ContentTooLarge",
+          message: "The first requested line does not fit the configured tool-result limit.",
+        }),
+      );
+    }
+
+    return Effect.succeed({
+      name: request.name,
+      path: request.path,
+      content: lines.slice(offset - 1, offset - 1 + fitted).join("\n"),
+      startLine: offset,
+      endLine: offset + fitted - 1,
+      totalLines: lines.length,
+      nextOffset: offset + fitted <= lines.length ? offset + fitted : null,
+    });
   });

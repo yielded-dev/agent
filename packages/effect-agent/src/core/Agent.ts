@@ -18,7 +18,15 @@ import type {
 } from "./AgentError.ts";
 import { AgentPolicy, type AgentPolicyInput } from "./AgentPolicy.ts";
 import { AgentId } from "./Identifiers.ts";
-import { snapshotSkills, withSkillTools } from "./internal/agent-skills.ts";
+import {
+  type CapturedSkill,
+  type HasSkills,
+  type SkillToolkit,
+  snapshotSkills,
+  withSkillTools,
+} from "./internal/agent-skills.ts";
+
+export type { CapturedSkill };
 import { type UpdateToolkit, withUpdateTool } from "./internal/agent-updates.ts";
 import type { Configuration } from "./ToolExposure.ts";
 
@@ -108,6 +116,7 @@ export interface Definition<
   RunDispositionValue = undefined,
   InputPromptValue = undefined,
   UpdatesSchema extends Schema.Top | undefined = undefined,
+  SkillsEnabled extends boolean = false,
 > {
   /** Stable agent identity; changing it creates a distinct definition identity. */
   readonly id: AgentId;
@@ -134,8 +143,8 @@ export interface Definition<
   readonly inputPrompt?: InputPromptValue | undefined;
   /** Native Effect AI toolkit whose failures and requirements remain visible. */
   readonly toolkit: ToolkitValue;
-  /** Captured native bundles available through framework-owned readonly retrieval tools. */
-  readonly skills?: ReadonlyArray<Skill.Skill> | undefined;
+  /** Captured model-readable skill snapshots available through framework-owned readonly retrieval tools. */
+  readonly skills?: SkillsEnabled extends true ? ReadonlyArray<CapturedSkill> : undefined;
   readonly toolExposure?: Configuration | undefined;
   /** Finite execution bounds enforced by the runtime. */
   readonly policy: AgentPolicy;
@@ -159,6 +168,7 @@ export interface DefinitionOptions<
   InputPromptValue extends InputPromptSource<InputSchema["Type"], unknown, unknown> | undefined =
     undefined,
   UpdatesSchema extends Schema.Top | undefined = undefined,
+  SkillsValue extends ReadonlyArray<Skill.Skill> | undefined = undefined,
 > {
   readonly updates?: UpdatesSchema;
   readonly input: InputSchema;
@@ -166,7 +176,7 @@ export interface DefinitionOptions<
   readonly instructions: Instructions;
   readonly inputPrompt?: InputPromptValue | undefined;
   readonly toolkit: ToolkitValue;
-  readonly skills?: ReadonlyArray<Skill.Skill> | undefined;
+  readonly skills?: SkillsValue;
   readonly toolExposure?: Configuration | undefined;
   readonly policy?: Partial<AgentPolicyInput> | undefined;
   readonly completion?: CompletionToolFor<ToolkitValue, OutputSchema["Type"]> | undefined;
@@ -181,7 +191,8 @@ type AnyDefinitionShape = Definition<
   Toolkit.Any,
   RunDispositionDeclaration<never, Schema.Top> | undefined,
   unknown,
-  Schema.Top | undefined
+  Schema.Top | undefined,
+  boolean
 >;
 
 /** Immutable pairing of an agent definition with a native model Layer. */
@@ -293,9 +304,20 @@ export type Tools<AgentValue extends AnyDefinition | Any> = Toolkit.Tools<
   DefinitionOf<AgentValue>["toolkit"]
 >;
 
-type ApplicationTools<A extends AnyDefinition> = [UpdatesSchema<A>] extends [never]
-  ? Tools<A>
-  : Omit<Tools<A>, "emit_update">;
+type HasSkillTools<A extends AnyDefinition> = [Exclude<A["skills"], undefined>] extends [never]
+  ? false
+  : true;
+
+type OmitUpdateTool<A extends AnyDefinition, T extends Record<string, Tool.Any>> = [
+  UpdatesSchema<A>,
+] extends [never]
+  ? T
+  : Omit<T, "emit_update">;
+
+type OmitSkillTools<A extends AnyDefinition, T extends Record<string, Tool.Any>> =
+  HasSkillTools<A> extends true ? Omit<T, "load_skill" | "read_skill_file"> : T;
+
+type ApplicationTools<A extends AnyDefinition> = OmitSkillTools<A, OmitUpdateTool<A, Tools<A>>>;
 
 type ToolMapValues<ToolMap extends Record<string, Tool.Any>> = ToolMap extends unknown
   ? ToolMap[keyof ToolMap]
@@ -359,6 +381,7 @@ export function make<
   DispositionSchema extends Schema.Top,
   InputPromptValue extends InputPromptSource<InputSchema["Type"], unknown, unknown> | undefined,
   UpdatesSchema extends Schema.Top | undefined = undefined,
+  SkillsValue extends ReadonlyArray<Skill.Skill> | undefined = undefined,
 >(
   id: Name,
   options: DefinitionOptions<
@@ -368,7 +391,8 @@ export function make<
     ToolkitValue,
     RunDispositionDeclaration<OutputSchema["Type"], DispositionSchema>,
     InputPromptValue,
-    UpdatesSchema
+    UpdatesSchema,
+    SkillsValue
   > & {
     readonly runDisposition: RunDispositionDeclaration<OutputSchema["Type"], DispositionSchema>;
     readonly inputPrompt: InputPromptValue;
@@ -377,10 +401,14 @@ export function make<
   InputSchema,
   OutputSchema,
   Instructions,
-  UpdateToolkit<ToolkitValue, NoInfer<UpdatesSchema>>,
+  SkillToolkit<
+    UpdateToolkit<ToolkitValue, NoInfer<UpdatesSchema>>,
+    HasSkills<NoInfer<SkillsValue>>
+  >,
   RunDispositionDeclaration<OutputSchema["Type"], DispositionSchema>,
   InputPromptValue,
-  NoInfer<UpdatesSchema>
+  NoInfer<UpdatesSchema>,
+  HasSkills<NoInfer<SkillsValue>>
 > & { readonly id: AgentId & Name };
 
 export function make<
@@ -391,6 +419,7 @@ export function make<
   ToolkitValue extends Toolkit.Any,
   DispositionSchema extends Schema.Top,
   UpdatesSchema extends Schema.Top | undefined = undefined,
+  SkillsValue extends ReadonlyArray<Skill.Skill> | undefined = undefined,
 >(
   id: Name,
   options: DefinitionOptions<
@@ -400,7 +429,8 @@ export function make<
     ToolkitValue,
     RunDispositionDeclaration<OutputSchema["Type"], DispositionSchema>,
     undefined,
-    UpdatesSchema
+    UpdatesSchema,
+    SkillsValue
   > & {
     readonly runDisposition: RunDispositionDeclaration<OutputSchema["Type"], DispositionSchema>;
     readonly inputPrompt?: undefined;
@@ -409,10 +439,14 @@ export function make<
   InputSchema,
   OutputSchema,
   Instructions,
-  UpdateToolkit<ToolkitValue, NoInfer<UpdatesSchema>>,
+  SkillToolkit<
+    UpdateToolkit<ToolkitValue, NoInfer<UpdatesSchema>>,
+    HasSkills<NoInfer<SkillsValue>>
+  >,
   RunDispositionDeclaration<OutputSchema["Type"], DispositionSchema>,
   undefined,
-  NoInfer<UpdatesSchema>
+  NoInfer<UpdatesSchema>,
+  HasSkills<NoInfer<SkillsValue>>
 > & { readonly id: AgentId & Name };
 
 export function make<
@@ -423,6 +457,7 @@ export function make<
   ToolkitValue extends Toolkit.Any,
   InputPromptValue extends InputPromptSource<InputSchema["Type"], unknown, unknown> | undefined,
   UpdatesSchema extends Schema.Top | undefined = undefined,
+  SkillsValue extends ReadonlyArray<Skill.Skill> | undefined = undefined,
 >(
   id: Name,
   options: DefinitionOptions<
@@ -432,7 +467,8 @@ export function make<
     ToolkitValue,
     undefined,
     InputPromptValue,
-    UpdatesSchema
+    UpdatesSchema,
+    SkillsValue
   > & {
     readonly inputPrompt: InputPromptValue;
     readonly runDisposition?: undefined;
@@ -441,10 +477,14 @@ export function make<
   InputSchema,
   OutputSchema,
   Instructions,
-  UpdateToolkit<ToolkitValue, NoInfer<UpdatesSchema>>,
+  SkillToolkit<
+    UpdateToolkit<ToolkitValue, NoInfer<UpdatesSchema>>,
+    HasSkills<NoInfer<SkillsValue>>
+  >,
   undefined,
   InputPromptValue,
-  NoInfer<UpdatesSchema>
+  NoInfer<UpdatesSchema>,
+  HasSkills<NoInfer<SkillsValue>>
 > & { readonly id: AgentId & Name };
 
 export function make<
@@ -454,6 +494,7 @@ export function make<
   Instructions extends InstructionSource<InputSchema["Type"], unknown, unknown>,
   ToolkitValue extends Toolkit.Any,
   UpdatesSchema extends Schema.Top | undefined = undefined,
+  SkillsValue extends ReadonlyArray<Skill.Skill> | undefined = undefined,
 >(
   id: Name,
   options: DefinitionOptions<
@@ -463,7 +504,8 @@ export function make<
     ToolkitValue,
     undefined,
     undefined,
-    UpdatesSchema
+    UpdatesSchema,
+    SkillsValue
   > & {
     readonly inputPrompt?: undefined;
     readonly runDisposition?: undefined;
@@ -472,10 +514,14 @@ export function make<
   InputSchema,
   OutputSchema,
   Instructions,
-  UpdateToolkit<ToolkitValue, NoInfer<UpdatesSchema>>,
+  SkillToolkit<
+    UpdateToolkit<ToolkitValue, NoInfer<UpdatesSchema>>,
+    HasSkills<NoInfer<SkillsValue>>
+  >,
   undefined,
   undefined,
-  NoInfer<UpdatesSchema>
+  NoInfer<UpdatesSchema>,
+  HasSkills<NoInfer<SkillsValue>>
 > & { readonly id: AgentId & Name };
 
 export function make(
