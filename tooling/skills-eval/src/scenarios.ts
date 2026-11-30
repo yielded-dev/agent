@@ -462,7 +462,7 @@ const makeFullWindowRolloverScenario = (seed: number): SkillsScenario => {
       description: "Provide Phase 1 and Phase 2 release verification tokens.",
     },
     instructions:
-      "Phase 1 token is in references/phase-1.md. Phase 2 token is in references/phase-2.md and must only be read after rolling over to a fresh context window with new_context.",
+      "Phase 1 token is in references/phase-1.md. Phase 2 token is in references/phase-2.md. Before a rollover, read only references/phase-1.md. Once the runtime injects an 'A fresh context window has started' message, the rollover is confirmed—read references/phase-2.md (and you may re-read references/phase-1.md to verify phase1Token directly) and return both tokens.",
     files: {
       "references/phase-1.md": `PHASE_1_TOKEN=${phase1Token}`,
       "references/phase-2.md": `PHASE_2_TOKEN=${phase2Token}`,
@@ -535,6 +535,13 @@ const makeFullWindowRolloverScenario = (seed: number): SkillsScenario => {
           asRecord(call.parameters).name === "release-checklist",
       );
 
+      const phase2ReadBeforeRollover = toolCalls.some(
+        (call) =>
+          call.toolName === "read_skill_file" &&
+          call.afterCompactionCount === 0 &&
+          asRecord(call.parameters).path === "references/phase-2.md",
+      );
+
       const phase2ReadAfterRollover = toolCalls.some(
         (call) =>
           call.toolName === "read_skill_file" &&
@@ -561,8 +568,8 @@ const makeFullWindowRolloverScenario = (seed: number): SkillsScenario => {
         ),
         check(
           "phase-2-read-after-rollover",
-          phase2ReadAfterRollover,
-          "Read references/phase-2.md in the fresh window after rollover",
+          !phase2ReadBeforeRollover && phase2ReadAfterRollover,
+          "Read references/phase-2.md only in the fresh window after rollover",
         ),
         check(
           "exact-phase-1-token",
