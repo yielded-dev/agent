@@ -364,7 +364,7 @@ Ultrafast supports GPT-6 Astra, GPT-6.2 Sol, and GPT-6.1 Sol. Unsupported model/
 paid inference. Availability depends on the account and region.
 Fast costs twice the Standard token rates; Ultrafast reserves up to six times Standard. Every tier uses
 the same size-scaled spending cap, so faster tiers buy fewer tokens. The @yielded/agent
-repository's workflow uses GPT-6.2 Sol with Ultrafast, `base-cost-usd: "20.00"` and
+repository's workflow uses GPT-6.2 Sol with Fast, `effort: high`, `base-cost-usd: "20.00"` and
 `max-cost-usd: "25.00"`; its allowance still scales with PR size.
 Requests with omitted priority reserve at Fast rates because the project setting can enable Fast.
 Explicit priorities reserve at the selected tier's rates, and settlement uses the tier reported by OpenAI,
