@@ -28,7 +28,6 @@ import * as Result from "effect/Result";
 import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as SchemaAST from "effect/SchemaAST";
-import * as SchemaGetter from "effect/SchemaGetter";
 import * as Scope from "effect/Scope";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
@@ -72,6 +71,12 @@ import {
   type TurnId,
 } from "../../core/Identifiers.ts";
 import { IdGenerator } from "../../core/IdGenerator.ts";
+import {
+  isSkillTool,
+  skillToolkit,
+  loadSkill,
+  readSkillFile,
+} from "../../core/internal/agent-skills.ts";
 import { nativeUpdateId } from "../../core/internal/agent-updates.ts";
 import {
   CompletionMetadata,
@@ -553,6 +558,7 @@ type EventPublisher = (events: ReadonlyArray<RunEvent>) => Effect.Effect<void>;
 
 interface RunContext {
   readonly publish: EventPublisher | undefined;
+  currentTurn: number;
   readonly progressFailure: Deferred.Deferred<never, ModelProtocolError | AgentPolicyError>;
   readonly updates: Map<string, Update>;
   readonly validateUpdate: (value: Schema.Json) => Effect.Effect<void, UpdateError>;
@@ -1085,23 +1091,7 @@ const deferredToolParameterToolkit = <Tools extends Record<string, Tool.Any>>(
 
       if (cached !== undefined) return cached;
 
-      const deferred = tool.setParameters(
-        Schema.declareConstructor<unknown>()(
-          [],
-          () => (input) =>
-            Schema.decodeUnknownEffect(Schema.toEncoded(tool.parametersSchema))(input).pipe(
-              Effect.orElseSucceed(() => input),
-            ),
-          {
-            description: Tool.getDescription(tool),
-            toCodecJson: () =>
-              Schema.link<unknown>()(Schema.toEncoded(tool.parametersSchema), {
-                decode: SchemaGetter.passthrough(),
-                encode: SchemaGetter.passthrough(),
-              }),
-          },
-        ),
-      );
+      const deferred = tool.setParameters(Schema.toEncoded(tool.parametersSchema));
 
       deferredParameterTools.set(tool, deferred);
 
@@ -6586,6 +6576,7 @@ const makeTurn = <
                         prompt: providerPrompt,
                         toolkit: deferredToolParameterToolkit(requestToolkit),
                         disableToolCallResolution: true,
+                        toolCallValidation: "deferred",
                         // Exact required Tool selection preserves the toolkit. A oneOf
                         // subset can drop other schemas and break the cached prefix.
                         ...(toolChoice === undefined ? {} : { toolChoice }),
@@ -8777,8 +8768,11 @@ function executeWithCompletion<
                     Effect.mapError(() => UpdateError.make({ reason: "validation" })),
                   );
 
+          const skills = agent.definition.skills ?? [];
+
           const context: RunContext = {
             publish,
+            currentTurn: 0,
             progressFailure: yield* Deferred.make<never, ModelProtocolError | AgentPolicyError>(),
             validateUpdate,
             updates: new Map(),
@@ -9114,6 +9108,8 @@ function executeWithCompletion<
                 let request = pending;
 
                 while (request !== undefined) {
+                  context.currentTurn = request.turn;
+
                   const output: TurnOutput = yield* Effect.scoped(
                     request.resume === undefined
                       ? makeTurn(
@@ -9160,6 +9156,38 @@ function executeWithCompletion<
           // batch shadows with per-batch / per-call live services. Providing them
           // here is what removes these services from the runtime's public
           // requirements.
+          const skillTools = Object.values(agent.definition.toolkit.tools).filter(isSkillTool);
+
+          const skillHandlers =
+            skillTools.length === 0
+              ? Context.empty()
+              : yield* skillToolkit.toHandlers({
+                  load_skill: (request) =>
+                    Effect.suspend(() =>
+                      loadSkill(
+                        skills,
+                        request.name,
+                        durableResultBounds(
+                          agent.definition.policy.toolResultBounds,
+                          options,
+                          context.currentTurn,
+                        ).maxBytes,
+                      ),
+                    ),
+                  read_skill_file: (request) =>
+                    Effect.suspend(() =>
+                      readSkillFile(
+                        skills,
+                        request,
+                        durableResultBounds(
+                          agent.definition.policy.toolResultBounds,
+                          options,
+                          context.currentTurn,
+                        ).maxBytes,
+                      ),
+                    ),
+                });
+
           const nativeUpdateTool = agent.definition.toolkit.tools.emit_update;
 
           const updateHandlers =
@@ -9252,6 +9280,7 @@ function executeWithCompletion<
               }),
             }),
             Context.merge(updateHandlers),
+            Context.merge(skillHandlers),
             Context.add(Emitter, {
               emit: () => Effect.fail(UpdateError.make({ reason: "unavailable" })),
             }),

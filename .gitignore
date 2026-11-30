@@ -4,6 +4,7 @@ dist
 .bundle-base
 .bundle-report
 .context-continuity-eval
+.skills-eval
 coverage
 .vite
 .playwright-cli/
