@@ -23,6 +23,15 @@ const prices: Readonly<Record<ModelId, { input: number; cached: number; output: 
   "gpt-6-luna": { input: 0.125, cached: 0.01, output: 0.5 },
 };
 
+const scalePrice = (
+  base: { readonly input: number; readonly cached: number; readonly output: number },
+  multiplier: number,
+) => ({
+  input: base.input * multiplier,
+  cached: base.cached * multiplier,
+  output: base.output * multiplier,
+});
+
 export const MAX_OUTPUT_TOKENS = 4_096;
 export const MAX_INPUT_TOKENS = 32_000;
 export const MAX_MODEL_CALLS = 200;
@@ -102,13 +111,8 @@ export const makeLiveClient = Effect.fn("ContextContinuity.makeLiveClient")(func
   const native = yield* OpenAiClient.OpenAiClient;
   const auditSink = yield* RequestAuditSink;
   const standardPrice = prices[options.model];
-  const multiplier = options.serviceTier === "ultrafast" ? 6 : 1;
-
-  const price = {
-    input: standardPrice.input * multiplier,
-    cached: standardPrice.cached * multiplier,
-    output: standardPrice.output * multiplier,
-  };
+  const fastPrice = scalePrice(standardPrice, 2);
+  const price = options.serviceTier === "ultrafast" ? scalePrice(standardPrice, 6) : standardPrice;
 
   const state = yield* Ref.make<Spending>({
     closed:
@@ -248,19 +252,37 @@ export const makeLiveClient = Effect.fn("ContextContinuity.makeLiveClient")(func
       Effect.catch(() => refuse("Provider returned unmetered usage; retain the reservation")),
     );
 
-    const cost = Math.ceil(
-      (usage.input_tokens - usage.input_tokens_details.cached_tokens) * price.input +
-        usage.input_tokens_details.cached_tokens * price.cached +
-        usage.output_tokens * price.output,
-    );
+    // Settle at the reported tier, allowing cheaper fallback tiers and the Fast alias.
+    // Keep the stricter pre-dispatch reservation until provider model, tier, and usage are verified.
+    const chargedPrice =
+      response.service_tier === "default"
+        ? standardPrice
+        : options.serviceTier === "ultrafast" &&
+            (response.service_tier === "fast" || response.service_tier === "priority")
+          ? fastPrice
+          : options.serviceTier === "ultrafast" && response.service_tier === "ultrafast"
+            ? price
+            : undefined;
+
+    const cost =
+      chargedPrice === undefined
+        ? Number.POSITIVE_INFINITY
+        : Math.ceil(
+            (usage.input_tokens - usage.input_tokens_details.cached_tokens) * chargedPrice.input +
+              usage.input_tokens_details.cached_tokens * chargedPrice.cached +
+              usage.output_tokens * chargedPrice.output,
+          );
 
     if (
-      usage.input_tokens !== reservation.tokens ||
+      response.model !== options.model ||
+      chargedPrice === undefined ||
+      usage.input_tokens > reservation.tokens ||
       usage.output_tokens > MAX_OUTPUT_TOKENS ||
-      cost > reservation.cost ||
-      (response.service_tier !== undefined && response.service_tier !== options.serviceTier)
+      cost > reservation.cost
     )
-      return yield* refuse("Provider usage or service tier escaped the preflight reservation");
+      return yield* refuse(
+        `Provider usage or service tier escaped the preflight reservation (model=${response.model}/${options.model}, input=${String(usage.input_tokens)}/${String(reservation.tokens)}, output=${String(usage.output_tokens)}/${String(MAX_OUTPUT_TOKENS)}, cost=${String(cost)}/${String(reservation.cost)}, tier=${response.service_tier ?? "omitted"}/${options.serviceTier})`,
+      );
     const before = yield* Ref.get(state);
 
     if (!before.pending.has(reservation.id)) return yield* refuse("Duplicate provider completion");
