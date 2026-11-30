@@ -360,11 +360,11 @@ Set `priority: default` to force Standard processing, `priority: fast` for
 [Fast mode](https://developers.openai.com/api/docs/guides/fast-mode), or
 `priority: ultrafast` for [Ultrafast mode](https://developers.openai.com/api/docs/guides/ultrafast-mode).
 Local runs use the same values in `PR_REVIEW_PRIORITY`. Fast supports all listed models;
-Ultrafast supports GPT-6 Astra and GPT-6.1 Sol. Unsupported model/tier combinations fail before
+Ultrafast supports GPT-6 Astra, GPT-6.2 Sol, and GPT-6.1 Sol. Unsupported model/tier combinations fail before
 paid inference. Availability depends on the account and region.
-Fast costs twice the Standard token rates; Ultrafast costs six times Standard. Every tier uses
+Fast costs twice the Standard token rates; Ultrafast reserves up to six times Standard. Every tier uses
 the same size-scaled spending cap, so faster tiers buy fewer tokens. The @yielded/agent
-repository's workflow uses GPT-6.1 Sol with Ultrafast, `base-cost-usd: "20.00"` and
+repository's workflow uses GPT-6.2 Sol with Ultrafast, `base-cost-usd: "20.00"` and
 `max-cost-usd: "25.00"`; its allowance still scales with PR size.
 Requests with omitted priority reserve at Fast rates because the project setting can enable Fast.
 Explicit priorities reserve at the selected tier's rates, and settlement uses the tier reported by OpenAI,
@@ -387,7 +387,7 @@ requests are not retried at another tier; the selected model and effort stay unc
 **BEHAVIOR CHANGE:** Add an explicit `model`. Replace `fast: "true"` with `priority: fast`;
 use `priority: default` to retain explicitly Standard processing.
 
-It accepts GPT-6 Astra, GPT-6.1 Sol, GPT-6 Sol, and GPT-6 Luna. See
+It accepts GPT-6 Astra, GPT-6.2 Sol, GPT-6.1 Sol, GPT-6 Sol, and GPT-6 Luna. See
 [OpenAI pricing](https://developers.openai.com/api/docs/pricing) for the tier rates.
 
 Before each research, compaction, or completion request, the Action uses OpenAI's

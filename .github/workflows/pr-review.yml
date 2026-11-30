@@ -72,7 +72,7 @@ jobs:
           expected-head: ${{ github.event.pull_request.head.sha || '' }}
           automatic-review-limit: 5
           guidance-file: .github/review-guidance.md
-          model: gpt-6.1-sol
+          model: gpt-6.2-sol
           web-search: "true"
           effort: medium
           priority: ultrafast
