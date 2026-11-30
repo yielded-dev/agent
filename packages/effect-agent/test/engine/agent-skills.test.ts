@@ -830,17 +830,120 @@ layer(testLayer)("Agent skills", (it) => {
           }),
         ).toThrow(PlatformError.BadArgument);
 
-        // 3. When all skills have disable-model-invocation: true, skill tools are not added.
+        // 3. When all skills have disable-model-invocation: true, skill tools are not added
+        //    and reserved skill tool names remain unavailable to application tools.
         const onlyDisabled = Agent.make("only-disabled", {
           input: Schema.String,
           output: Schema.String,
           instructions: "test",
-          toolkit: Toolkit.make(LoadCollision),
+          toolkit: Toolkit.empty,
           skills: [disabledSkill],
         });
 
         expect(onlyDisabled.skills).toHaveLength(0);
-        expect(Object.keys(onlyDisabled.toolkit.tools)).toEqual(["load_skill"]);
+        expect(Object.keys(onlyDisabled.toolkit.tools)).toEqual([]);
+
+        expect(() =>
+          Agent.make("only-disabled-collision", {
+            input: Schema.String,
+            output: Schema.String,
+            instructions: "test",
+            toolkit: Toolkit.make(LoadCollision),
+            skills: [disabledSkill],
+          }),
+        ).toThrow(PlatformError.BadArgument);
+
+        // 3b. Valid file name "__proto__" is preserved as an own property and remains readable.
+        const protoFiles: Record<string, string> = {};
+
+        Object.defineProperty(protoFiles, "__proto__", { value: "proto-policy", enumerable: true });
+
+        const protoSkill = Skill.make({
+          frontmatter: { name: "proto-skill", description: "Skill with __proto__ file." },
+          instructions: "Read __proto__.",
+          files: protoFiles,
+        });
+
+        const protoAgent = Agent.make("proto-agent", {
+          input: Schema.String,
+          output: Schema.String,
+          instructions: "Read file.",
+          toolkit: Toolkit.empty,
+          skills: [protoSkill],
+          policy: AgentPolicy.make(basePolicy),
+        });
+
+        const protoRun = scriptedModel([
+          callParts("pl1", "load_skill", { name: "proto-skill" }),
+          callParts("pr1", "read_skill_file", { name: "proto-skill", path: "__proto__" }),
+          finalText("proto-ok"),
+        ]);
+
+        const protoEvents = yield* AgentRuntime.stream(
+          Agent.withModel(protoAgent, protoRun.model),
+          "read proto",
+        ).pipe(Stream.runCollect);
+
+        const protoSucceeded = protoEvents.filter((event) => event._tag === "ToolCallSucceeded");
+
+        expect(protoSucceeded).toMatchObject([
+          { toolName: "load_skill", result: { files: ["__proto__"] } },
+          { toolName: "read_skill_file", result: { path: "__proto__", content: "proto-policy" } },
+        ]);
+
+        // 3c. Terminal-envelope shrink: a final page with nextOffset: null fits even when its
+        //     preceding prefix with a 7-digit nextOffset exceeds maxBytes by 1 byte.
+        const longFile = `${"\n".repeat(999_999)}${"x".repeat(256)}\n`;
+
+        const longSkill = Skill.make({
+          frontmatter: { name: "long-skill", description: "Terminal envelope shrink test." },
+          instructions: "Read end of file.",
+          files: { "big.txt": longFile },
+        });
+
+        const terminalResult = {
+          name: "long-skill",
+          path: "big.txt",
+          content: `${"x".repeat(256)}\n`,
+          startLine: 1_000_000,
+          endLine: 1_000_001,
+          totalLines: 1_000_001,
+          nextOffset: null,
+        };
+
+        const exactTerminalBytes = new TextEncoder().encode(
+          JSON.stringify(terminalResult),
+        ).byteLength;
+
+        const longAgent = Agent.make("long-agent", {
+          input: Schema.String,
+          output: Schema.String,
+          instructions: "Read tail.",
+          toolkit: Toolkit.empty,
+          skills: [longSkill],
+          policy: AgentPolicy.make({
+            ...basePolicy,
+            toolResultBounds: ToolResultBounds.make({ maxBytes: exactTerminalBytes }),
+          }),
+        });
+
+        const longRun = scriptedModel([
+          callParts("lr1", "read_skill_file", {
+            name: "long-skill",
+            path: "big.txt",
+            offset: 1_000_000,
+          }),
+          finalText("tail-ok"),
+        ]);
+
+        const longEvents = yield* AgentRuntime.stream(
+          Agent.withModel(longAgent, longRun.model),
+          "read tail",
+        ).pipe(Stream.runCollect);
+
+        expect(longEvents.filter((event) => event._tag === "ToolCallSucceeded")).toMatchObject([
+          { toolName: "read_skill_file", result: terminalResult },
+        ]);
 
         // 4. Snapshot captures only model-readable text files (binary blobs are not retained).
         const snapAgent = Agent.make("snap-agent", {

@@ -67,11 +67,20 @@ export const runScenario = Effect.fn("SkillsEval.runScenario")(function* <R>(
             );
             break;
           }
+          case "TurnCompleted": {
+            turns = Math.max(turns, event.turn);
+            break;
+          }
           case "RunCompleted": {
             output = event.output;
             turns = event.turns;
-            inputTokens = event.usage?.inputTokens ?? 0;
-            outputTokens = event.usage?.outputTokens ?? 0;
+            inputTokens = event.usage?.inputTokens ?? inputTokens;
+            outputTokens = event.usage?.outputTokens ?? outputTokens;
+            break;
+          }
+          case "RunFailed": {
+            inputTokens = event.usage?.inputTokens ?? inputTokens;
+            outputTokens = event.usage?.outputTokens ?? outputTokens;
             break;
           }
           default:

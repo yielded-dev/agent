@@ -150,7 +150,7 @@ export const snapshotSkills = (
 
     for (const [path, value] of Object.entries(skill.files)) {
       if (typeof value === "string") {
-        textFiles[path] = value;
+        Object.defineProperty(textFiles, path, { value, enumerable: true });
       } else {
         binaryPaths.add(path);
       }
@@ -177,8 +177,9 @@ export const snapshotSkills = (
 export const withSkillTools = (
   toolkit: Toolkit.Any,
   skills: ReadonlyArray<CapturedSkill>,
+  reserveToolNames = skills.length > 0,
 ): Toolkit.Any => {
-  if (skills.length === 0) return toolkit;
+  if (!reserveToolNames && skills.length === 0) return toolkit;
   for (const name of [loadTool.name, readTool.name]) {
     if (!Object.hasOwn(toolkit.tools, name)) continue;
     // oxlint-disable-next-line effect/no-untyped-throw -- Agent.make is a synchronous constructor; reject invalid arguments with a tagged error.
@@ -188,6 +189,7 @@ export const withSkillTools = (
       description: `${name} is reserved for Agent skills`,
     });
   }
+  if (skills.length === 0) return toolkit;
 
   return Toolkit.make(
     ...Object.values(toolkit.tools),
@@ -297,6 +299,7 @@ export const readSkillFile = (
         }),
       ) - 5;
 
+    const reachesEnd = offset + available > lines.length;
     let contentBytes = 0;
     let fitted = 0;
 
@@ -306,10 +309,20 @@ export const readSkillFile = (
       const nextContentBytes = count === 1 ? lineBytes : contentBytes + 2 + lineBytes;
       const endLineBytes = String(offset + count - 1).length;
       const nextOffsetBytes = offset + count <= lines.length ? String(offset + count).length : 4;
+      const totalBytes = fixedBytes + endLineBytes + nextOffsetBytes + nextContentBytes;
 
-      if (fixedBytes + endLineBytes + nextOffsetBytes + nextContentBytes > maxBytes) break;
       contentBytes = nextContentBytes;
-      fitted = count;
+      if (totalBytes <= maxBytes) {
+        fitted = count;
+      } else {
+        const minFutureNextOffsetBytes = reachesEnd
+          ? Math.min(nextOffsetBytes, 4)
+          : nextOffsetBytes;
+
+        if (fixedBytes + endLineBytes + minFutureNextOffsetBytes + nextContentBytes > maxBytes) {
+          break;
+        }
+      }
     }
 
     if (fitted === 0) {

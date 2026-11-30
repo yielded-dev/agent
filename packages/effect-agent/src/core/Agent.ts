@@ -560,7 +560,11 @@ export function make(
   return Object.freeze({
     ...options,
     skills,
-    toolkit: withSkillTools(withUpdateTool(toolkit, options.updates), skills),
+    toolkit: withSkillTools(
+      withUpdateTool(toolkit, options.updates),
+      skills,
+      (options.skills?.length ?? 0) > 0,
+    ),
     policy: AgentPolicy.resolve(options.policy),
     policyOverrides: Object.freeze({ ...options.policy }),
     toolExposure:

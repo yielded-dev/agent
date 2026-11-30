@@ -224,6 +224,16 @@ describe("skills-eval harness", () => {
         expect(
           skippedReloadReport.checks.find((c) => c.name === "phase-2-read-after-rollover")?.passed,
         ).toBe(false);
+
+        const invalidOutputReport = yield* runScenario(
+          emptyScenario!,
+          scripted([finalJson("not-an-object", usage(345, 67))], "invalid-output"),
+        );
+
+        expect(invalidOutputReport.passed).toBe(false);
+        expect(invalidOutputReport.error).toBeDefined();
+        expect(invalidOutputReport.inputTokens).toBe(345);
+        expect(invalidOutputReport.outputTokens).toBe(67);
       }),
   );
 });
