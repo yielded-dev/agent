@@ -1,0 +1,7 @@
+The swarm workflow in references/swarms.md adapts ideas from Lauren Tan's pstack swarm skill (MIT license in LICENSE) and Kit Langton's swarm and api-design audit patterns.
+
+Sources:
+- https://github.com/cursor/plugins/blob/main/pstack/skills/swarm/SKILL.md
+- https://skills.kitlangton.com/skills/swarm/SKILL.md
+- https://skills.kitlangton.com/skills/api-design/SKILL.md
+Copyright (c) 2026 Lauren Tan

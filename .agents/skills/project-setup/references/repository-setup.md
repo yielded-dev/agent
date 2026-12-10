@@ -2,35 +2,31 @@
 
 ## Inspect
 
-Classify the work as an empty repository, an established repository, or a new package inside an established workspace. Read the files that reveal:
+Classify the task as an empty repository, an established repository, or a new package in an established workspace. Read the files that establish:
 
-- package manager and workspace topology;
-- runtime and deployment targets;
-- TypeScript inheritance and module boundaries;
-- formatting, linting, typechecking, tests, builds, and Git hooks;
-- CI and release expectations;
-- existing agent instructions and skills.
+- Package manager and workspace topology.
+- Runtime and deployment targets.
+- TypeScript inheritance and module boundaries.
+- Formatting, linting, typechecking, tests, builds, and Git hooks.
+- CI and release expectations.
+- Existing agent instructions and skills.
 
-For an empty repository, establish Git and package metadata first, install the chosen toolchain, then read documentation shipped by those dependencies before writing framework-specific source.
+For an empty repository, initialize Git and package metadata, install the toolchain, and read docs shipped by those dependencies before writing framework code.
 
 ## Model
 
-Turn requested capabilities into one repository model. Let features contribute requirements, while shared configuration receives one coherent implementation. For example, Worker bindings, Effect compiler settings, generated source ignores, and workspace typechecking should converge in the same TypeScript and Vite+ design instead of being patched by isolated recipes.
-
-Keep architectural choices proportional to evidence. Ask about product or deployment decisions that change package boundaries. Derive routine names, paths, and scripts from nearby conventions.
+- **Unified design:** Combine requested capabilities into one coherent repository model instead of patching isolated recipes (for example, Worker bindings, Effect compiler settings, generated ignores, and workspace typechecking should converge in the same TypeScript and Vite+ setup).
+- **Proportional scope:** Ask about product or deployment choices that change package boundaries; derive routine names, paths, and scripts from local conventions.
 
 ## Apply
 
-Write ordinary project files without generated ownership markers. Prefer local, readable configuration over a persistent preset dependency. Add focused runtime or tooling dependencies only when the repository actually executes their code.
-
-For an established repository, preserve working conventions and integrate the requested capability at their natural seams. For an empty repository, create the smallest runnable vertical slice before filling out auxiliary tooling.
-
-When adding Effect, use the repository's command authority and dependency version policy. Declare it in packages that import it; add a root dependency only when root tooling needs one. Keep the installed `node_modules/effect/src` and its complete `AGENTS.md` available for API guidance, and put that reading requirement in the repository's agent instructions.
-
-Generate agent instructions from live project evidence. Record command authority, Effect documentation routing when applicable, and non-obvious boundaries; leave discoverable script names and directory listings to the repository itself.
+- **Ordinary files:** Write local, readable config with no generated ownership markers and no persistent preset dependency. Add dependencies only when the repository executes their code.
+- **Entry sequence:** In established repos, integrate at natural seams while preserving working conventions. In empty repos, build the smallest runnable vertical slice before auxiliary tooling.
+- **Effect setup:** Install via the repository's command authority and version policy. Declare Effect in importing packages (add to root only if root tooling needs it). Keep installed `node_modules/effect/src` and its complete `AGENTS.md` available and require reading them in the repo's agent instructions.
+- **Agent instructions:** Derive from live project evidence: record command authority, Effect doc routing when used, and non-obvious boundaries. Omit discoverable script names and directory listings.
 
 ## Verify
 
-Install through the selected package manager, run the repository's full command authority, and exercise a runtime or build entry point for each new application. Inspect the final diff for placeholder text, unused dependencies, stale generated paths, accidental Dev Kit imports, and configuration that only works in the creating worktree.
-
-Finish with a repository that can be cloned and operated without Dev Kit.
+1. Install through the package manager, run the full command authority, and exercise a runtime or build entrypoint for each new app.
+2. Audit the diff for placeholder text, unused dependencies, stale generated paths, Dev Kit imports, and worktree-specific config.
+3. Confirm the repository clones and runs without Dev Kit.

@@ -1,0 +1,3 @@
+interface:
+  display_name: "Decisions"
+  short_description: "Walk open decisions one per message in plain Markdown"

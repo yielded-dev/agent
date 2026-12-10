@@ -5,16 +5,17 @@ description: Instrument and inspect application traces, logs, and metrics, inclu
 
 # Observability
 
-Make critical user paths explainable through the application's normal telemetry. Start with the operation and question: where time went, which work repeated, or why an operation failed. Reuse existing instrumentation and collectors before adding another path.
+Explain critical user paths through the app's normal telemetry. Start from the operation and question (where time went, what repeated, or why it failed), reusing existing instrumentation and collectors first.
 
-Keep span boundaries, structured events, and useful counters in the owning library or application so developers, agents, and CI share them. Use stable operation names, service identity, trace correlation, and bounded attributes. Cover meaningful API and agent-loop phases; avoid tracing every helper or recording raw prompts, credentials, and payloads by default.
+## Instrumentation rules
 
-Read only the relevant reference:
+- **Shared ownership:** Put span boundaries, structured events, and counters in the owning library or app so developers, agents, and CI share them.
+- **Signal hygiene:** Use stable operation names, service identity, trace correlation, and bounded attributes. Instrument meaningful API and agent-loop phases; do not trace every helper or record raw prompts, credentials, or payloads by default.
+- **Runtime safety:** Keep export off user-facing critical paths where the runtime permits. Preserve app failures and resource lifetimes, bound buffering and export work, and avoid duplicate exporters or root spans.
+- **Verification:** After a wiring change, verify one representative operation reaches the target sink with expected parent/child spans and correlated logs. Include normal telemetry overhead in performance comparisons. Traces prove delivery, not performance: use [measure-performance](../measure-performance/SKILL.md) for regression claims and [feedback-loops](../feedback-loops/SKILL.md) for slow or duplicated tooling.
 
-- Local development and trace/log queries: [Maple CLI](references/local-maple.md).
-- Deployed Workers and Durable Objects, native traces, and CPU profiles: [Cloudflare](references/cloudflare.md).
-- Effect instrumentation and exporter composition: [Effect OTLP](references/effect-otlp.md).
+## References
 
-Keep telemetry delivery outside user-facing critical paths where the runtime permits it. Preserve application failures and resource lifetimes, bound buffering and export work, and avoid duplicate exporters or root spans. Include normal instrumentation overhead in performance comparisons.
-
-For a wiring change, verify one representative operation reaches the intended sink with the expected parent/child spans and correlated logs. Reuse that evidence while the wiring is unchanged. A visible trace proves delivery; use [measure-performance](../measure-performance/SKILL.md) for regression claims and [feedback-loops](../feedback-loops/SKILL.md) for slow or duplicated measurement tooling.
+- **Local dev and trace/log queries:** [Maple CLI](references/local-maple.md).
+- **Deployed Workers, Durable Objects, native traces, and CPU profiles:** [Cloudflare](references/cloudflare.md).
+- **Effect instrumentation and exporter composition:** [Effect OTLP](references/effect-otlp.md).

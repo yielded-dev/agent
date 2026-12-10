@@ -1,25 +1,17 @@
 # Cloudflare Sandbox SDK
 
-Inspect the installed SDK, Worker bindings, image, and lifecycle owner. Docker is relevant to local container execution, not every remote SDK or documentation task. Preserve host ownership of containers and previews.
+Inspect the installed SDK, Worker bindings, container image, and lifecycle owner first. Docker is only required for local container execution, not remote SDK or docs tasks. Preserve host ownership of containers and previews.
 
-## Sandbox setup
+## Setup
 
-Inspect the existing Worker entrypoint, Durable Object binding and migrations, container image, and instance settings. Export the Sandbox class or the project's subclass in the way required by the installed SDK. Match the binding to that export; preserve deployed class names and migration history.
-
-Select the image and SDK versions together using the project's lock and image policy. Check compatibility before upgrading. Add only dependencies needed by the workload; avoid pinning all projects to an example image tag or capacity.
-
-Use Docker when exercising local container behavior. Prefer the repository's existing local or deployed test route and report a missing capability when it prevents verification. Do not install infrastructure just to inspect SDK code.
-
-For new setup or a missing platform detail, use [the SDK getting-started guide](https://developers.cloudflare.com/sandbox/get-started/) and [examples](https://github.com/cloudflare/sandbox-sdk/tree/main/examples). Treat them as examples to adapt to the target repository.
+- **Exports and bindings:** Inspect the Worker entrypoint, Durable Object binding and migrations, container image, and instance settings. Export the `Sandbox` class (or project subclass) as required by the installed SDK, match the binding to that export, and preserve deployed class names and migration history.
+- **Versions and image:** Choose image and SDK versions together per the project's lock and image policy, verifying compatibility before upgrading. Add only dependencies the workload needs rather than copying example tags or capacities.
+- **Local verification:** Use Docker when exercising local container behavior, preferring the repo's existing local or deployed test route. Report missing capabilities that block verification; do not install infrastructure just to inspect SDK code. Adapt [the SDK getting-started guide](https://developers.cloudflare.com/sandbox/get-started/) and [examples](https://github.com/cloudflare/sandbox-sdk/tree/main/examples) to the target repo.
 
 ## Execution and resource ownership
 
-Choose a sandbox identity that matches the intended user or task isolation. Reusing an ID can reuse state; a container boundary does not authorize sharing one user's files or interpreter context with another.
-
-Use command execution for shell workloads and interpreter contexts for stateful language execution with structured results. Inspect the installed API for timeouts, streaming, cancellation, exit codes, and file path semantics. Handle process failure explicitly instead of treating successful transport as a successful command.
-
-Track the lifetime of processes, contexts, and exposed ports. The owner of a temporary resource cleans it up, including on cancellation or partial failure. Keep a user-requested persistent session alive. Do not destroy a host-managed or shared sandbox merely because one command finished.
-
-Expose a port only when the task calls for it and the host permits it. Treat preview URLs as capabilities and publish them only through the host's approved path. Diagnose domain and exposure settings from the current [service exposure guide](https://developers.cloudflare.com/sandbox/guides/expose-services/).
-
-Before retrying a command that may have written data, inspect its outcome or use an idempotent operation. Stop when cleanup or authorization cannot be established and report the exact resource still outstanding.
+- **Isolation:** Pick a sandbox ID matching user or task isolation. Reusing an ID reuses state; never share one user's files or interpreter context with another.
+- **Execution APIs:** Use command execution for shell workloads and interpreter contexts for stateful language execution with structured results. Check installed APIs for timeouts, streaming, cancellation, exit codes, and path semantics, and handle non-zero process failures explicitly (successful transport does not mean a successful command).
+- **Lifetimes:** Track processes, contexts, and exposed ports. Clean up temporary resources you own, including on cancellation or partial failure. Keep user-requested persistent sessions alive and never destroy a host-managed or shared sandbox because a single command finished.
+- **Ports and previews:** Expose ports only when required and permitted by the host. Treat preview URLs as capabilities, publish them only through the host's approved path, and diagnose exposure issues via the [service exposure guide](https://developers.cloudflare.com/sandbox/guides/expose-services/).
+- **Safe retries:** Before retrying a command that may have written data, inspect its outcome or use an idempotent operation. If cleanup or authorization cannot be confirmed, stop and report the exact outstanding resource.

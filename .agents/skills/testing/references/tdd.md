@@ -1,13 +1,9 @@
 # Failure-first development
 
-Use this workflow for an explicitly requested TDD cycle or a justified test that isolates a system, including integration tests with substitutes. Apply [test selection](selection.md) first. Use the repository's testing policy, command authority, and public boundaries. Reuse the behavior and test boundary the user already named. When those are unspecified, choose the relevant public boundary from the existing design; ask only if the choice changes the intended behavior or scope.
+Use for explicitly requested TDD or a justified isolated test after applying [test selection](selection.md).
 
-1. Before implementing or fixing the scoped behavior, record the relevant inputs, expected outcomes, and observable failure modes in working notes. Include only applicable cases such as invalid input, authority, state transitions, partial writes, cancellation, or recovery. Identify uncertainty rather than inventing an exhaustive matrix.
-2. Map those failures to existing evidence first. Write only the necessary missing tests, with expectations derived independently from the public contract. Confirm meaningful failures for the behavior being changed, rather than broken setup or missing infrastructure. Record existing guarantees that already pass separately; there is no test-per-item quota.
-3. Implement enough to pass, then refactor when it improves the code while keeping the suite green. If a new failure mode emerges, reproduce it before changing the implementation for it.
+1. **List concrete cases first:** record relevant inputs, expected outcomes, and observable failure modes in working notes (invalid input, authority, state transitions, partial writes, cancellation, recovery). Skip exhaustive speculative matrices.
+2. **Write only missing tests:** map cases to existing proof first. Derive assertions from the public contract and confirm meaningful red failures (not broken setup).
+3. **Implement, then refactor green:** write enough to pass, refactor if it improves clarity while keeping the suite green, and reproduce any newly discovered failure mode before fixing it.
 
-A regression permits a reproducer before the fix; it does not justify unit assertions added after the fix merely to match the code. When the implementation is already written, use existing checks and direct workflow verification. Do not manufacture a retrospective red-green cycle or build a new E2E suite to replace an unnecessary isolated test.
-
-For a difficult choice of boundary or substitute, read [test design](test-design.md). Avoid a new abstraction solely to make implementation details easier to mock.
-
-Keep the final suite green and obey the repository's evidence and placement rules. A TDD request authorizes test-first work within the requested task; it does not require a separate confirmation at every cycle.
+A regression justifies a reproducer before the fix, not retrospective unit tests written after the code just to mirror it. For hard boundary/substitute choices, read [test design](test-design.md). An explicit TDD request authorizes the full red-green cycle without asking at each step.

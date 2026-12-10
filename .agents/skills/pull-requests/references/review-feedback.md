@@ -1,9 +1,8 @@
 # Assess review feedback
 
-Use this for findings from human reviewers, model reviews, and automated tools. Identify the claimed failure, unmet requirement, or concrete maintenance cost before choosing a change. A reviewer's confidence or severity label does not establish the claim. Explicit user instructions and mandatory repository checks remain requirements.
+Use this for human, model, and automated review comments. Identify the claimed failure, unmet requirement, or maintenance cost before changing code; a reviewer's confidence or severity tag is not proof.
 
-Start with the current diff, callers, documented invariants, and existing evidence. A finding may describe an older revision, miss an existing guarantee, or disagree with an intentional contract. Run a focused check when a material factual question remains; reading the relevant code can be sufficient. Do not demand a failing test for a clear simplification or requirement correction.
-
-Address supported findings with the smallest useful change. The reviewer may identify a real problem while proposing unnecessary machinery. Preserve meaningful error distinctions, resource ownership, and critical-path performance when choosing the fix. Explain unsupported or superseded findings briefly with the relevant evidence. Uncertainty remains uncertainty; ask when resolving it requires the user's intent or a material tradeoff.
-
-Reuse valid verification and run the checks affected by an actual change. Follow the task's existing authorization for posting replies or resolving review threads.
+- **Verify against current code:** check the diff, callers, invariants, and existing evidence. A comment may target an older revision, miss an existing guard, or contradict an intentional contract.
+- **Fix real issues minimally:** a reviewer can spot a real bug while suggesting unnecessary machinery. Preserve error distinctions, resource ownership, and critical-path performance.
+- **Push back with evidence:** explain unsupported or superseded findings briefly with code or check pointers. Ask when uncertainty hinges on user intent or a real tradeoff.
+- **Verify proportionally:** rerun only checks affected by actual edits, and follow task authorization before posting replies or resolving threads.

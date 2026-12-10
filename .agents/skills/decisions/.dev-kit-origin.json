@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "selector": "decisions",
+  "name": "decisions",
+  "baseDigest": "sha256:f5788a0dbc4a1d22b0f994c3ba1cbf23dc913ab51513e5a6d3385abc299a9b17",
+  "source": {
+    "type": "git",
+    "source": "dan-skills",
+    "repository": "https://github.com/danieljvdm/skills.git",
+    "resolved": "afcea4132ca52386590e4701573d413788fac73b"
+  }
+}

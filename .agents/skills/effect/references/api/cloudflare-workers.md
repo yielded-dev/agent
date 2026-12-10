@@ -1,10 +1,10 @@
 # Cloudflare Workers and effect-cf
 
-Use `effect-cf` to turn Worker bindings and entrypoints into Effect services and layers. Confirm its compatibility with the repository's installed Effect version.
+Use `effect-cf` to expose Worker bindings and entrypoints as Effect services and layers; confirm compatibility with the installed Effect version.
 
 ## Runtime edge
 
-Assemble application services, `HttpApiBuilder` routes, the Effect HTTP platform/router requirements, and binding layers once, then hand the final layer and fetch effect to `Worker.make` or another effect-cf definition.
+Assemble application services, `HttpApiBuilder` routes, HTTP platform/router requirements, and binding layers once, then pass the final layer and fetch effect to `Worker.make` (or another `effect-cf` definition).
 
 ```ts
 import { Effect, Layer } from "effect";
@@ -22,29 +22,25 @@ const fetch = Effect.gen(function* () {
 export default Worker.make(WorkerLive, { fetch });
 ```
 
-The concrete Effect HTTP platform prerequisites differ by version and runtime. Let the `HttpApiBuilder.layer` requirements drive the layer graph and verify it with typecheck plus a Worker startup/dry-run command.
+HTTP platform prerequisites vary by version and runtime; let `HttpApiBuilder.layer` requirements drive the layer graph and verify with typecheck plus a Worker startup/dry-run check.
 
 ## Typed bindings
 
-Represent D1, R2, KV, Queues, Durable Object namespaces, and configuration as services/layers at the Worker boundary. Application services depend on those tags, not on a raw `env` object. Keep Wrangler binding names synchronized with the layers and generated Worker types.
-
-`effect-cf` typed Durable Object and Queue definitions can serve both as the contract and as the producer/namespace service. Use deterministic Durable Object names for domain ownership, keep RPC errors typed, and design Queue consumers for at-least-once delivery.
+- Represent D1, R2, KV, Queues, Durable Object namespaces, and config as services/layers at the Worker boundary so application services depend on tags rather than raw `env`. Keep Wrangler binding names in sync with layers and generated Worker types.
+- Use `effect-cf` typed Durable Object and Queue definitions as both contract and producer/namespace service. Choose deterministic Durable Object names for domain ownership, keep RPC errors typed, and design Queue consumers for at-least-once delivery.
 
 ## Raw route escape hatches
 
-JSON request/response routes fit `HttpApi`. WebSocket upgrades, streaming responses, passthrough `Response` values, and large or direct byte transfers may need a raw adapter at the Worker edge.
+Use `HttpApi` for JSON request/response routes; use a raw adapter at the Worker edge only for WebSocket upgrades, streaming responses, passthrough `Response` values, or direct/large byte transfers.
 
-Dispatch raw routes before `router.asHttpEffect()`, decode every path/query/ header value with shared schemas, then fall through to the generated API router. Mirror all relevant security, tenancy, tracing, and rate-limit behavior because `HttpApi` middleware does not run for routes that bypass it.
-
-For uploads, verify declared size, maximum size, media type, capability, and checksum before storage. For WebSockets, validate the upgrade request and identity before forwarding it to a Durable Object or session service.
-
-Apply runtime-wide CORS around both raw and `HttpApi` routes. Include every custom request header and method, and test preflight behavior. Treat OpenAPI as documentation only for declared `HttpApi` endpoints; document raw routes separately when clients need them.
+- **Dispatch order and parity.** Match raw routes before `router.asHttpEffect()`, decode path/query/header values with shared schemas, and fall through to the API router. Mirror all security, tenancy, tracing, and rate-limit rules because `HttpApi` middleware does not run on bypassed routes.
+- **Uploads and WebSockets.** Verify declared size, max size, media type, capability, and checksum before storing uploads. Validate upgrade requests and identity before forwarding WebSockets to a Durable Object or session service.
+- **CORS and docs.** Apply runtime-wide CORS around both raw and `HttpApi` routes (including custom headers, methods, and preflight). OpenAPI covers declared `HttpApi` endpoints only; document raw routes separately when clients need them.
 
 ## Operational checks
 
-- Generate Worker binding types after Wrangler binding changes.
+- Regenerate Worker binding types after Wrangler binding changes.
 - Run local migrations before local server tests.
 - Run the repository's startup or deployment dry-run check after layer changes.
-- Keep remote resource creation, migrations, and deployment as explicit user-authorized operations.
-- For isolated temporary Cloudflare development and benchmark resources, use the standing authorization and lifecycle in [Alchemy temporary stacks](../../../alchemy/references/temporary-stacks.md).
+- Treat remote resource creation, migrations, and deployment as explicitly user-authorized operations; for isolated temporary dev/benchmark stacks, see [Alchemy temporary stacks](../../../alchemy/references/temporary-stacks.md).
 - Test Queue idempotency, Durable Object naming, and raw-route middleware parity.

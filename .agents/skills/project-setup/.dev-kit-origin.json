@@ -2,11 +2,11 @@
   "version": 1,
   "selector": "project-setup",
   "name": "project-setup",
-  "baseDigest": "sha256:0d73f04b9b23973d8958d9ca566a1cfb64232578d0b4d86cabe984f137a52ef6",
+  "baseDigest": "sha256:28776dfdff56f4d3e2c7b513936cdf85efa04519db33a0caadf5493b917c81ba",
   "source": {
     "type": "git",
     "source": "dan-skills",
     "repository": "https://github.com/danieljvdm/skills.git",
-    "resolved": "0d50b6c37d3afb8b153dac6bff52e8ccac756cab"
+    "resolved": "afcea4132ca52386590e4701573d413788fac73b"
   }
 }

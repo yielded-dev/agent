@@ -1,8 +1,6 @@
 # Entrypoints and testing
 
-Separate command definition from execution. Importing a command module in a test or another program must not parse `process.argv`, start fibers, or terminate the process.
-
-For a fixed CI or automation script with no public command syntax, export its Effect workflow and provide platform Layers only in a thin executable module; it does not need an artificial `Command` tree. Use the same `runMain` boundary, typed failures, platform services, and import-safety rules shown below.
+Separate command definition from execution so importing a command module never parses `process.argv`, starts fibers, or exits the process. For a fixed CI or automation script with no public command syntax, export its Effect workflow and provide platform Layers in a thin executable entrypoint using the same `runMain`, typed failure, platform service, and import-safety rules (no artificial `Command` tree needed).
 
 ```ts
 // src/cli/command.ts
@@ -23,29 +21,28 @@ const program = Command.run(command, { version: VERSION }).pipe(
 NodeRuntime.runMain(program, { disableErrorReporting: true });
 ```
 
-Use `BunRuntime` and `BunServices` together when Bun owns the executable. Let `runMain` own signals, interruption, and process completion. Do not call `Effect.runPromise`, `process.exit`, or runtime globals inside command handlers. If expected errors need custom presentation, catch and render them immediately before `runMain` while preserving CLI control-flow errors such as help output.
+- Pair `BunRuntime` with `BunServices` when Bun owns the executable.
+- Let `runMain` own signals, interruption, and process exit; never call `Effect.runPromise`, `process.exit`, or runtime globals inside command handlers.
+- For custom expected-error formatting, catch and render immediately before `runMain` while preserving CLI control-flow errors (such as help output).
 
 ## Choose a verification boundary
 
-Follow repository testing policy before adding a committed test. Use existing checks or direct command execution when sufficient. The options below are alternatives selected by the changed behavior, not a required three-part suite.
+Pick only the boundary matching the changed behavior (not a mandatory three-part suite):
 
-1. Test application services directly with deterministic Layers. Cover domain success, expected failure, interruption, and plan/apply separation without involving argument parsing.
-2. Test thin command handlers through their services when CLI input mapping or output-mode selection contains meaningful logic.
-3. Spawn the real executable for boundary behavior. Select relevant cases:
+1. **Application services:** test directly with deterministic Layers for domain success, expected failure, interruption, and plan/apply separation without argument parsing.
+2. **Command handlers:** test through their services when input mapping or output-mode selection carries real logic.
+3. **Real executable:** spawn via Effect child-process APIs with explicit `cwd`, captured stdout/stderr, controlled env, and the repo's real launcher (bypassing the declared entrypoint does not prove user-facing behavior). Select relevant cases:
    - root and changed-command `--help`;
    - representative valid arguments and flags;
-   - missing or invalid input and a non-zero exit;
+   - missing or invalid input returning a non-zero exit;
    - one expected operational failure with an actionable message;
-   - exact JSON output with no prose contamination;
-   - dry-run proving writes did not occur;
-   - confirmation behavior in both interactive and non-interactive modes.
-
-Run executable tests through Effect's child-process APIs with an explicit `cwd`, captured stdout/stderr, and controlled environment. Use the repository's normal runtime launcher and command authority; a test that bypasses the packaged or declared entrypoint does not prove the CLI works for users.
+   - exact JSON stdout with no prose contamination;
+   - dry-run proving no writes occurred;
+   - interactive and non-interactive confirmation behavior.
 
 ## Completion checks
 
-- Ensure every executable TypeScript entrypoint belongs to a checked project.
-- Run the repository's formatter, linter, typechecker, and tests.
-- Execute `--help` through the real entrypoint.
-- Exercise a harmless dry-run or read-only command outside the source module.
-- Verify non-zero exits for parsing and expected operational failures.
+- Include every executable TypeScript entrypoint in a checked project.
+- Run the repository's formatter, linter, typechecker, and relevant tests.
+- Run `--help` and a harmless dry-run or read-only command through the real entrypoint outside the source module.
+- Verify non-zero exits for parse errors and expected operational failures.
