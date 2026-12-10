@@ -1,6 +1,8 @@
-The references review-feedback.md adapt ideas from Lauren Tan's pstack engineering principles and Poteto mode workflows, distributed under the MIT license in LICENSE.
+The reference review-feedback.md adapts review triage guidance from Lauren Tan's Poteto mode (MIT license in LICENSE), and brief.md adapts Kit Langton's pr-brief skill.
 
-Source: https://github.com/cursor/plugins/tree/99743e9c151c8537cbbf1f98bb38f34ef3368453/pstack/skills
+Sources:
+- https://github.com/cursor/plugins/blob/99743e9c151c8537cbbf1f98bb38f34ef3368453/pstack/skills/poteto-mode/references/bugbot-triage.md
+- https://skills.kitlangton.com/skills/pr-brief/SKILL.md
 Copyright (c) 2026 Lauren Tan
 
-Adaptations preserve minimum useful implementations, existing contracts, Effect compatibility, and proportionate verification. Other material expresses independently supplied engineering preferences.
+Original repository material uses the root MIT license.

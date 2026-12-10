@@ -1,19 +1,25 @@
 ---
 name: library-first
-description: Build or extract reusable libraries, including packages inside application repositories. Use when a capability is intended for reuse across projects or an existing shared library is changing.
+description: Build, design, audit, or extract reusable libraries and API boundaries, including workspace packages inside application repositories.
 ---
 
 # Library first
 
-Build the smallest reusable capability that serves the current caller. A module or workspace package inside the application is a valid home, even with one consumer. Extend an existing library when it owns the capability. Defer a separate repository, publication, configuration, and extension points until a real consumer needs them.
+Build the smallest reusable capability that serves today's caller. A module or workspace package inside the application is a valid home, even with one consumer. Extend an existing library when it owns the capability; defer a separate repo, publication, config knobs, and extension points until a real consumer needs them.
 
-Put the current reusable workflow behind a small public API. Own the invariants that workflow actually promises; do not expand its scope while extracting it. Applications supply product policy and resources through explicit contracts; the library must not import its consuming app.
+## Core contract
 
-Apply the higher quality bar to the behavior the library actually promises. Keep that contract narrow, implement it correctly, and verify it through a real consumer. Add failure, cleanup, concurrency, or recovery handling when the supported workflow requires it or a real bug demonstrates the need. Do not front-load defensive frameworks or broad test matrices to make a new library seem stable. Prefer a lean first release with explicit limits; harden it through small fixes and focused regression tests as actual cases appear. Reuse existing proof and follow repository testing policy.
+- **Own the workflow, not just helper types:** put the reusable behavior and its required invariants behind a small public API so callers do not repeat the workflow.
+- **Explicit host boundaries:** applications supply product policy, credentials, provisioned resources, and presentation through narrow contracts. A library never imports its consuming app.
+- **Narrow, high-bar first release:** verify promised behavior through a real consumer. Add recovery, concurrency, or defensive machinery only when today's workflow or a reproduced bug requires it; harden through small fixes as real cases appear.
+- **Real seams only:** judge an abstraction by how much less a caller must understand to use or change it. Collapse pass-through wrappers that hide no decision, while preserving useful Effect services and resource scopes.
 
-App-specific composition can move faster while preserving required behavior. Critical paths in both app and library code require [performance evidence](../measure-performance/SKILL.md). Reusable verification tooling should share the real operation across app commands, tests, and CI; use [feedback-loops](../feedback-loops/SKILL.md) when that tooling is missing or slow.
+## References
 
-- Designing or implementing the reusable API: [boundaries](references/boundaries.md).
-- Changing contracts, replacing duplicates, or extracting a package: [evolution](references/evolution.md).
+- Shaping or auditing an API, domain model, or module boundary (six lenses, Before/After patterns, call-site co-design, codebase audits): [design](references/design.md).
+- Retries, recovery, concurrent writers, contract evolution, or package extraction: [operations and evolution](references/operations-and-evolution.md).
+- Critical-path changes: [measure-performance](../measure-performance/SKILL.md). Missing or slow shared verification: [feedback-loops](../feedback-loops/SKILL.md).
 
-Finish with the boundary actually used, relevant checks passing, and a concise explanation of guarantees, host responsibilities, and limitations.
+Finish with the boundary actually used, relevant checks passing, and a concise summary of guarantees, host responsibilities, and limits.
+
+Attribution is in [NOTICE](NOTICE); terms are in [LICENSE](LICENSE).

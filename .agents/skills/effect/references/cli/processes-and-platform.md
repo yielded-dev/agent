@@ -1,6 +1,6 @@
 # Processes and platform services
 
-Use Effect platform services inside CLI workflows. Keep direct `node:*`, Bun globals, `process`, filesystem calls, and shell execution inside explicit boundary adapters. The executable boundary itself should use Effect platform runtime and service APIs.
+Use Effect platform services inside CLI workflows. Keep direct `node:*`, Bun globals, `process`, filesystem calls, and shell execution inside explicit boundary adapters, and use Effect platform runtime/service APIs at the executable edge.
 
 ## Own subprocess behavior in a service
 
@@ -45,17 +45,14 @@ export class Tools extends Context.Service<
 }
 ```
 
-Pass the executable and arguments separately to `ChildProcess.make`; never construct a shell command from user input. Set `cwd` explicitly when repository identity matters. Provide `env` narrowly and choose `extendEnv` deliberately so tests and CI do not inherit accidental machine state.
-
-Use the smallest spawner operation that matches the contract:
-
-- `string` for bounded complete output;
-- `lines` for bounded line-oriented output;
-- `spawn` plus a scoped process handle for streaming, interactive, or exit-code-sensitive work;
-- `ChildProcess.pipeTo` for a real pipeline without invoking a shell.
-
-When using `spawn`, consume stdout/stderr without deadlocking, inspect `handle.exitCode`, and wrap the whole process lifetime in `Effect.scoped`. Map platform failures once into an operation-specific error; do not expose a generic subprocess error throughout the application.
+- **Safe invocation.** Pass executable and arguments separately to `ChildProcess.make`; never build a shell command from user input. Set `cwd` explicitly when repository identity matters, pass `env` narrowly, and choose `extendEnv` deliberately so tests and CI do not inherit ambient machine state.
+- **Choose the narrowest spawner operation:**
+  - `string`: bounded complete output.
+  - `lines`: bounded line-oriented output.
+  - `spawn` with a scoped handle: streaming, interactive, or exit-code-sensitive work.
+  - `ChildProcess.pipeTo`: pipelines without invoking a shell.
+- **Scoped handles and typed errors.** With `spawn`, drain stdout/stderr to avoid deadlocks, inspect `handle.exitStatus` to distinguish exit codes from signals, and wrap the lifetime in `Effect.scoped`. Map platform failures once into an operation-specific error rather than leaking a generic subprocess error.
 
 ## Keep the runtime choice at the edge
 
-Application services may require `FileSystem`, `Path`, `Terminal`, or `ChildProcessSpawner`, but they should not import `NodeServices` or `BunServices`. Provide the matching platform Layer only in the executable entrypoint. This keeps workflows reusable and lets tests provide deterministic substitutes.
+Application services may require `FileSystem`, `Path`, `Terminal`, or `ChildProcessSpawner`, but must not import `NodeServices` or `BunServices`. Provide the platform Layer only in the executable entrypoint so workflows stay reusable and testable with deterministic substitutes.

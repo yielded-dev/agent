@@ -5,14 +5,16 @@ description: Declare and operate infrastructure with Alchemy, including isolated
 
 # Alchemy
 
-Use Alchemy by default for new infrastructure. In an existing project, start with its stack, installed Alchemy version, credential integration, and deployment commands. Use version-matched declarations and docs; do not replace its workflow or upgrade APIs as a side effect of deploying a change.
+Default to Alchemy for new infrastructure. In existing projects, follow the project's stack, installed Alchemy version, credential setup, and deploy commands using version-matched docs; do not replace its workflow or upgrade APIs as a side effect of deploying.
 
-Keep resource ownership in the stack. Reference resource outputs through its dependency graph instead of copying deployed identifiers into application code. Treat changes to logical identity, names, state, or removal policy as lifecycle changes, not cosmetic refactors. Inspect the plan's impact before applying them. See [resource lifecycle](https://alchemy.run/infrastructure-as-code/resource-lifecycle/).
+## Core rules
 
-Load only the relevant guidance:
+- **Stack ownership:** Declare resources in the stack and wire outputs through the dependency graph instead of hardcoding deployed IDs in application code.
+- **Lifecycle changes:** Treat changes to logical identity, names, state, or removal policy as lifecycle changes, not cosmetic refactors. Inspect the plan before applying ([resource lifecycle](https://alchemy.run/infrastructure-as-code/resource-lifecycle/)).
+- **Shared deployments:** Use the owning project's release procedure, preserving authorization already granted by the user.
 
-- **Temporary development/test/benchmark resources:** use [temporary stacks](references/temporary-stacks.md), including Dan's standing authorization, isolation, and cleanup requirements.
-- **Cloudflare runtime behavior or operational inspection:** use [Cloudflare](../cloudflare/SKILL.md) when that boundary changes.
-- **Effect code in the stack:** use [Effect](../effect/SKILL.md) when its API or lifecycle needs investigation.
+## References
 
-Use the owning project's release procedure for shared deployments, preserving authorization already supplied by the user. Reuse guidance already loaded; deploying a Worker alone does not require reading all runtime or benchmark guides.
+- **Temporary dev, test, or benchmark stacks:** [temporary stacks](references/temporary-stacks.md) (Dan's standing authorization, isolation, and cleanup).
+- **Cloudflare runtime or inspection:** [Cloudflare](../cloudflare/SKILL.md).
+- **Effect code in the stack:** [Effect](../effect/SKILL.md).

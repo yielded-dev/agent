@@ -1,6 +1,6 @@
 # Effect Atom workflows
 
-Multi-step client actions are Effects composing atoms. Components dispatch them and render `AsyncResult` state; no orchestration crosses the React boundary. Confirm exact signatures against the installed `effect/reactivity` declarations before copying.
+Multi-step client actions are Effects composing atoms. Components dispatch them and render `AsyncResult` state with no orchestration crossing the React boundary. Confirm signatures against installed `effect/reactivity` declarations.
 
 - [Define workflow atoms with Atom.fn](#define-workflow-atoms-with-atomfn)
 - [Compose atoms through the fn context](#compose-atoms-through-the-fn-context)
@@ -10,9 +10,7 @@ Multi-step client actions are Effects composing atoms. Components dispatch them 
 
 ## Define workflow atoms with Atom.fn
 
-`Atom.fn<Input>()(effect)` creates a writable atom: writing an input runs the effect, and the atom's value is the `AsyncResult` of the latest run. The effect receives `(input, get: Atom.FnContext)`.
-
-Bare `Atom.fn` accepts no reactivity keys. When the workflow needs Effect services or invalidation, create it through a runtime factory — `AtomHttpApi.Service` exposes its own as `Client.runtime.fn`:
+`Atom.fn<Input>()(effect)` creates a writable atom whose value is the `AsyncResult` of the latest run; the effect receives `(input, get: Atom.FnContext)`. Bare `Atom.fn` accepts no reactivity keys. When a workflow needs Effect services or invalidation, create it from a runtime factory (`AtomHttpApi.Service` exposes `Client.runtime.fn`):
 
 ```ts
 import { Effect } from "effect";
@@ -33,19 +31,18 @@ export const updateProject = ApiClient.runtime.fn(
 );
 ```
 
-Prefer `Client.mutation(group, endpoint)` with call-site `reactivityKeys` for a single request; wrap the client call in `runtime.fn` with `Reactivity.mutation(effect, keys)` when the key set depends on the input or the workflow spans several requests. Either way, keys invalidate only when the effect succeeds.
-
-Invalidation spans clients: every `AtomHttpApi.Service` built on the same runtime factory shares one `Reactivity` instance, so a mutation on one client invalidates query keys registered by another. A service given its own `Atom.context()` gets a separate `Reactivity` and cannot invalidate the rest — share one runtime factory across API services on purpose.
+- **Single vs multi-step writes.** Use `Client.mutation(group, endpoint)` with call-site `reactivityKeys` for single requests; wrap in `runtime.fn` with `Reactivity.mutation(effect, keys)` when keys depend on input or the workflow spans multiple requests. Keys invalidate only on success.
+- **Cross-client invalidation.** Clients using the default factory in one registry share a `Reactivity` instance so mutations on one invalidate queries on another. A custom `Atom.context()` creates a separate `Reactivity`, so share one runtime factory across API services intentionally.
 
 ## Compose atoms through the fn context
 
-Inside the effect, the fn context is the composition surface:
+Inside the workflow effect, `get` is the composition surface:
 
-- `get.setResult(fnAtom, input)` writes another fn atom and returns an Effect of its settled result — the await-another-workflow primitive;
-- `get.set(stateAtom, value)` writes a state atom;
-- `get(atom)` reads the current value **untracked** — the workflow never subscribes, so mutating a state atom from inside the effect cannot re-trigger it.
+- `get.setResult(fnAtom, input)`: writes another fn atom and returns an Effect of its settled result (awaiting another workflow).
+- `get.set(stateAtom, value)`: writes a state atom.
+- `get(atom)`: reads the current value **untracked** so writing a state atom inside the effect cannot re-trigger it.
 
-Optimistic echo with rollback, keyed by the owning entity so the atoms dispose with it:
+Optimistic echo with rollback, keyed by entity so atoms dispose with it:
 
 ```ts
 import { Effect, Exit } from "effect";
@@ -85,11 +82,11 @@ export const sendCommentWithEcho = Atom.family((projectId: ProjectId) =>
 );
 ```
 
-The pending list lives in an `Atom.family` state atom, not component `useState`, so the workflow owns append, settle, and rollback while any component can render it. Re-raise the exit so the dispatching leaf still observes failure.
+Keep pending lists in an `Atom.family` state atom (not component `useState`) so the workflow owns append, settle, and rollback while any component renders it. Re-raise `exit` so the dispatching leaf observes failure.
 
 ## Overlay optimistic query values
 
-When the optimistic value is the query's own value rather than a sidecar list, wrap the query with `Atom.optimistic` and drive it with `Atom.optimisticFn`:
+When the optimistic value overlays the query's own value instead of a sidecar list, wrap the query with `Atom.optimistic` and drive it with `Atom.optimisticFn`:
 
 ```ts
 import { AsyncResult } from "effect/reactivity";
@@ -110,11 +107,11 @@ export const sendMessage = Atom.family((projectId: ProjectId) =>
 );
 ```
 
-The reducer computes the provisional value shown while the mutation runs; a successful transition refreshes the source query, and a failure rolls the value back to the latest source value. Consumers render `timelineAtom` and never see the seam.
+The reducer renders a provisional value while the mutation runs; success refreshes the source query and failure rolls back to the latest source value. Consumers render `timelineAtom` directly.
 
 ## Dispatch from React
 
-A promise-mode dispatch is handed bare to a leaf component whose contract is promise-shaped; presentation derives from the atom's `AsyncResult`:
+Hand promise-mode dispatch bare to leaf components with a Promise contract, deriving presentation from the atom's `AsyncResult`:
 
 ```tsx
 const [sendResult, send] = useAtom(sendMessage(projectId), { mode: "promise" });
@@ -123,11 +120,13 @@ const hint = AsyncResult.isSuccess(sendResult) && !sendResult.waiting ? "sent" :
 return <Composer hint={hint} onSubmit={(body) => send({ body })} />;
 ```
 
-The returned promise resolves with the success value and rejects with the squashed failure cause; use `mode: "promiseExit"` when the leaf needs the full `Exit`. Anything more than returning the promise — chaining a refresh, echo bookkeeping, sequencing a second mutation — belongs in the workflow atom.
+- `mode: "promise"` resolves with the success value and rejects with the squashed failure cause; use `mode: "promiseExit"` when the leaf needs the full `Exit`. Both observe the atom's next settled result.
+- Serialize overlapping writes to the same atom when each caller needs its own outcome.
+- Keep everything beyond returning the promise (chaining refreshes, echo bookkeeping, sequencing follow-up mutations) inside the workflow atom.
 
 ## Reinforce the boundary with a lint rule
 
-A repository can back the logic-free boundary with a lint warning on `then` scoped to component and route modules, mirroring the typed-codec lint pattern:
+Back the logic-free React boundary with a lint warning on `then` in component and route modules:
 
 ```ts
 {
@@ -145,4 +144,4 @@ A repository can back the logic-free boundary with a lint warning on `then` scop
 }
 ```
 
-Keep any justified suppression local and documented; the boundary reasoning, not the lint rule, remains the source of truth.
+Document any justified suppression locally; the boundary reasoning, not the lint rule, remains the source of truth.
