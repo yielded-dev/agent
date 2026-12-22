@@ -94,19 +94,19 @@ export const makeStorageOwner = Effect.fnUntraced(function* (gate: MutationGate)
 
           retained.users++;
 
-          return retained.gate
-            .withPermits(1)(
-              Effect.provideService(effect, ActiveProgress, { owner: identity, threadId }),
-            )
-            .pipe(
-              Effect.ensuring(
-                Effect.sync(() => {
-                  retained.users--;
-                  if (retained.users === 0 && progress.get(threadId) === retained)
-                    progress.delete(threadId);
-                }),
-              ),
-            );
+          return Semaphore.withPermitsTraced(
+            retained.gate,
+            1,
+            "StorageOwner.progressGate.wait",
+          )(Effect.provideService(effect, ActiveProgress, { owner: identity, threadId })).pipe(
+            Effect.ensuring(
+              Effect.sync(() => {
+                retained.users--;
+                if (retained.users === 0 && progress.get(threadId) === retained)
+                  progress.delete(threadId);
+              }),
+            ),
+          );
         });
       }),
     isClosed: () => closed,

@@ -823,7 +823,7 @@ layer(baseLayer)("bounded durable Thread processing", (it) => {
         });
 
         const selectModel = Tool.make("select_model", {
-          parameters: Schema.Struct({}),
+          parameters: Tool.EmptyParams,
           success: profileReceipt,
           failure: Schema.Struct({ message: Schema.String }),
           failureMode: "return",

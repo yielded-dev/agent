@@ -34,7 +34,7 @@ it("preserves a returned Tool result across an input-drain failure without repla
     let drainFailures = 0;
 
     const Failed = Tool.make("failed", {
-      parameters: Schema.Struct({}),
+      parameters: Tool.EmptyParams,
       success: Schema.String,
       failure: Schema.String,
       failureMode: "return",

@@ -124,7 +124,7 @@ layer(base)("Agent updates", (it) => {
   it.effect("deduplicates keys, rejects changed values and closes captured emitters", () =>
     Effect.gen(function* () {
       const Job = Tool.make("job", {
-        parameters: Schema.Struct({}),
+        parameters: Tool.EmptyParams,
         success: Schema.Void,
         failure: AgentUpdates.UpdateError,
         dependencies: [AgentUpdates.Emitter],
@@ -182,7 +182,7 @@ layer(base)("Agent updates", (it) => {
     Effect.gen(function* () {
       const tools = Toolkit.make(
         Tool.make("job", {
-          parameters: Schema.Struct({}),
+          parameters: Tool.EmptyParams,
           success: Schema.Void,
           failure: AgentUpdates.UpdateError,
           dependencies: [AgentUpdates.Emitter],

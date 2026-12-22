@@ -26,6 +26,10 @@ import {
   contextWindowMessage,
 } from "../engine/Compaction.ts";
 import { type RunTurnToolResult } from "../engine/internal/interpreter-options.ts";
+import {
+  restoreToolModelOutput,
+  type EncodedToolModelOutput,
+} from "../engine/internal/tool-model-output.ts";
 import { digestJson } from "./Digest.ts";
 import {
   makeJournalMetadata,
@@ -360,7 +364,9 @@ const decodePromptMessages = (messages: PersistedJson | Prompt.Prompt) =>
   });
 
 interface PendingSettledTool {
-  readonly record: Pick<ToolCallSettled, "toolCallId" | "toolName" | "result" | "isFailure">;
+  readonly record: Pick<ToolCallSettled, "toolCallId" | "toolName" | "result" | "isFailure"> & {
+    readonly modelOutput?: EncodedToolModelOutput | undefined;
+  };
   /** RUN-026: a `clear-tool-results` compaction covers this record's sequence. */
   readonly cleared: boolean;
 }
@@ -376,6 +382,9 @@ const toolMessageFromSettled = (
             id: record.toolCallId,
             name: record.toolName,
             result: cleared ? CLEARED_TOOL_RESULT : record.result,
+            ...(!cleared && record.modelOutput !== undefined
+              ? { modelOutput: restoreToolModelOutput(record.modelOutput) }
+              : {}),
             isFailure: record.isFailure,
             providerExecuted: false,
           }),
@@ -1418,6 +1427,8 @@ export const projectRunJournalStream = Effect.fnUntraced(function* <
             )
               return yield* journalError("Historical Tool result has no matching declaration");
 
+            const cleared = clearings.some(({ payload }) => declarationCovered(payload));
+
             const pair = [
               Prompt.makeMessage("assistant", { content: [call] }),
               Prompt.makeMessage("tool", {
@@ -1425,9 +1436,10 @@ export const projectRunJournalStream = Effect.fnUntraced(function* <
                   Prompt.makePart("tool-result", {
                     id: call.id,
                     name: call.name,
-                    result: clearings.some(({ payload }) => declarationCovered(payload))
-                      ? CLEARED_TOOL_RESULT
-                      : payload.result,
+                    result: cleared ? CLEARED_TOOL_RESULT : payload.result,
+                    ...(!cleared && payload.modelOutput !== undefined
+                      ? { modelOutput: restoreToolModelOutput(payload.modelOutput) }
+                      : {}),
                     isFailure: payload.isFailure,
                     providerExecuted: false,
                   }),
@@ -1450,14 +1462,18 @@ export const projectRunJournalStream = Effect.fnUntraced(function* <
 
           if (declared?.id !== payload.toolCallId || declared.name !== payload.toolName)
             return yield* journalError("Historical Tool result differs from its declaration");
+
+          const cleared = clearings.some(
+            ({ payload }) => isCovered(envelope, payload) || declarationCovered(payload),
+          );
+
           slot.parts[slot.partIndex] = Prompt.makePart("tool-result", {
             id: payload.toolCallId,
             name: payload.toolName,
-            result: clearings.some(
-              ({ payload }) => isCovered(envelope, payload) || declarationCovered(payload),
-            )
-              ? CLEARED_TOOL_RESULT
-              : payload.result,
+            result: cleared ? CLEARED_TOOL_RESULT : payload.result,
+            ...(!cleared && payload.modelOutput !== undefined
+              ? { modelOutput: restoreToolModelOutput(payload.modelOutput) }
+              : {}),
             isFailure: payload.isFailure,
             providerExecuted: false,
           });
@@ -1823,6 +1839,7 @@ const toolSettledRecords = Effect.fnUntraced(function* (
       toolCallId: part.toolCallId,
       toolName: part.toolName,
       result: part.result,
+      ...(part.modelOutput === undefined ? {} : { modelOutput: part.modelOutput }),
       isFailure: part.isFailure,
       ...(part.budgetRejected === true ? { budgetRejected: true } : {}),
     }).pipe(

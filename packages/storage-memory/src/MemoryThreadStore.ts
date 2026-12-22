@@ -1428,13 +1428,14 @@ const makeThreadStore = Effect.gen(function* () {
     return decision.result;
   });
 
-  const append: ThreadStore["Service"]["append"] = Effect.fn("MemoryThreadStore.append")(
-    (request) =>
-      prepareAppend(request).pipe(
-        Effect.flatMap((prepared) =>
-          owner.withProgress(prepared.request.threadId, withMutation(appendPrepared(prepared))),
-        ),
+  const append: ThreadStore["Service"]["append"] = Effect.fn("MemoryThreadStore.append", {
+    captureStackTrace: false,
+  })((request) =>
+    prepareAppend(request).pipe(
+      Effect.flatMap((prepared) =>
+        owner.withProgress(prepared.request.threadId, withMutation(appendPrepared(prepared))),
       ),
+    ),
   );
 
   const countPeerMessages: NonNullable<ThreadStore["Service"]["countPeerMessages"]> =

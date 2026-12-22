@@ -664,7 +664,7 @@ describe("NodeDurableAgentRuntime", () => {
 
           const tools = Toolkit.make(
             Tool.make("book", {
-              parameters: Schema.Struct({}),
+              parameters: Tool.EmptyParams,
               success: Schema.String,
             }).annotate(ToolExecutionClass, "readonly"),
           );
@@ -1056,7 +1056,7 @@ describe("NodeDurableAgentRuntime", () => {
 
         const tools = Toolkit.make(
           Tool.make("lookup", {
-            parameters: Schema.Struct({}),
+            parameters: Tool.EmptyParams,
             // This recovery proof needs a response committed before approval preflight.
             needsApproval: () => false,
             success: Schema.String,

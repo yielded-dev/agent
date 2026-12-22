@@ -558,10 +558,9 @@ export const layer = (
   ).pipe(Layer.provide(storageConfigLayer(options)));
 
 /** Read a quiesced current-layout Object without initializing its layout or ownership. */
-export const exportThread = Effect.fn("DoThreadStore.exportThread")(function* (
-  options: Pick<DoStorageOptions, "storage">,
-  request: ThreadExportRequest,
-) {
+export const exportThread = Effect.fn("DoThreadStore.exportThread", {
+  captureStackTrace: false,
+})(function* (options: Pick<DoStorageOptions, "storage">, request: ThreadExportRequest) {
   yield* checkExportSource(request.threadId);
 
   return yield* Effect.gen(function* () {

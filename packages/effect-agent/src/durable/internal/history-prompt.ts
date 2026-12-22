@@ -4,6 +4,8 @@ import * as Schema from "effect/Schema";
 import * as SchemaParser from "effect/SchemaParser";
 import * as SchemaTransformation from "effect/SchemaTransformation";
 
+import { restoreToolModelOutput } from "../../engine/internal/tool-model-output.ts";
+
 const restoreFilePart = Schema.decodeSync(Prompt.FilePart);
 
 function restorePart(part: Prompt.UserMessagePartEncoded): Prompt.UserMessagePart;
@@ -28,9 +30,7 @@ function restorePart(part: Prompt.PartEncoded): Prompt.Part {
         ...(modelOutput === undefined
           ? {}
           : {
-              modelOutput: modelOutput.map((output) =>
-                output.type === "file" ? restoreFilePart(output) : Prompt.textPart(output),
-              ),
+              modelOutput: restoreToolModelOutput(modelOutput),
             }),
       });
     }

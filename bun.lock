@@ -235,7 +235,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "effect": "^4.1.0",
+        "effect": "^4.2.0",
       },
     },
     "packages/effect-agent": {
@@ -254,7 +254,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "effect": "^4.1.6",
+        "effect": "^4.2.0",
       },
     },
     "packages/platform-cloudflare": {
@@ -285,7 +285,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "effect": "^4.1.0",
+        "effect": "^4.2.0",
         "effect-cf": "^0.59.0",
       },
     },
@@ -307,7 +307,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "effect": "^4.1.0",
+        "effect": "^4.2.0",
       },
     },
     "packages/pr-review": {
@@ -325,7 +325,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "effect": "^4.1.0",
+        "effect": "^4.2.0",
       },
     },
     "packages/pr-review-action": {
@@ -368,7 +368,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "effect": "^4.1.0",
+        "effect": "^4.2.0",
       },
     },
     "packages/storage-memory": {
@@ -387,7 +387,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "effect": "^4.1.0",
+        "effect": "^4.2.0",
       },
     },
     "packages/storage-postgres": {
@@ -408,7 +408,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "effect": "^4.1.0",
+        "effect": "^4.2.0",
       },
     },
     "packages/storage-sql": {
@@ -426,7 +426,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "effect": "^4.1.0",
+        "effect": "^4.2.0",
       },
     },
     "packages/storage-sqlite": {
@@ -447,7 +447,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "effect": "^4.1.0",
+        "effect": "^4.2.0",
       },
     },
     "packages/testing": {
@@ -473,7 +473,7 @@
         "vitest": "catalog:",
       },
       "peerDependencies": {
-        "effect": "^4.1.0",
+        "effect": "^4.2.0",
       },
     },
     "packages/ui": {

@@ -69,40 +69,27 @@ export interface SqlThreadWorkOptions {
 /** Disposable objects are separate from the authoritative layout compatibility contract. */
 export const createSqlThreadWorkTables = Effect.fnUntraced(function* (namespace?: string) {
   const sql = yield* SqlClient.SqlClient;
-  const { table, execute } = yield* makeSqlQuery(namespace);
+  const { table, executeBatch } = yield* makeSqlQuery(namespace);
   const integer = sql.literal(sql.onDialectOrElse({ pg: () => "BIGINT", orElse: () => "INTEGER" }));
 
   const text = sql.literal(
     sql.onDialectOrElse({ pg: () => 'TEXT COLLATE "C"', orElse: () => "TEXT" }),
   );
 
-  yield* sql`CREATE TABLE IF NOT EXISTS ${table("effect_agent_work_entries")} (
-    thread_id ${text} NOT NULL, id ${text} NOT NULL, message_id ${text},
-    entry_json ${text} NOT NULL, created_sequence ${integer} NOT NULL, owner_tag ${text} NOT NULL, worker_thread_id ${text}, worker_update ${integer}, handoff_kind ${text}, PRIMARY KEY (thread_id, id)
-  )`.pipe(
-    execute,
-    Effect.mapError((cause) => failure("create work entries", cause)),
-  );
-  yield* sql`CREATE INDEX IF NOT EXISTS effect_agent_work_entries_worker
-    ON ${table("effect_agent_work_entries")} (thread_id, worker_thread_id, created_sequence) WHERE worker_thread_id IS NOT NULL`.pipe(
-    execute,
-    Effect.mapError((cause) => failure("create worker lookup", cause)),
-  );
-  yield* sql`CREATE INDEX IF NOT EXISTS effect_agent_work_entries_worker_partition
-    ON ${table("effect_agent_work_entries")} (thread_id, created_sequence) WHERE worker_thread_id IS NOT NULL`.pipe(
-    execute,
-    Effect.mapError((cause) => failure("create worker capacity lookup", cause)),
-  );
-  yield* sql`CREATE INDEX IF NOT EXISTS effect_agent_work_entries_worker_capacity
-    ON ${table("effect_agent_work_entries")} (thread_id, worker_thread_id, worker_update) WHERE worker_thread_id IS NOT NULL`.pipe(
-    execute,
-    Effect.mapError((cause) => failure("create exact worker capacity lookup", cause)),
-  );
-  yield* sql`CREATE INDEX IF NOT EXISTS effect_agent_records_delivery_predecessor
-    ON ${table("effect_agent_canonical_records")} (thread_id, record_tag, sequence) WHERE message_id IS NOT NULL`.pipe(
-    execute,
-    Effect.mapError((cause) => failure("create delivery predecessor lookup", cause)),
-  );
+  yield* executeBatch((raw) => [
+    raw`CREATE TABLE IF NOT EXISTS ${table("effect_agent_work_entries")} (
+      thread_id ${text} NOT NULL, id ${text} NOT NULL, message_id ${text},
+      entry_json ${text} NOT NULL, created_sequence ${integer} NOT NULL, owner_tag ${text} NOT NULL, worker_thread_id ${text}, worker_update ${integer}, handoff_kind ${text}, PRIMARY KEY (thread_id, id)
+    )`,
+    raw`CREATE INDEX IF NOT EXISTS effect_agent_work_entries_worker
+      ON ${table("effect_agent_work_entries")} (thread_id, worker_thread_id, created_sequence) WHERE worker_thread_id IS NOT NULL`,
+    raw`CREATE INDEX IF NOT EXISTS effect_agent_work_entries_worker_partition
+      ON ${table("effect_agent_work_entries")} (thread_id, created_sequence) WHERE worker_thread_id IS NOT NULL`,
+    raw`CREATE INDEX IF NOT EXISTS effect_agent_work_entries_worker_capacity
+      ON ${table("effect_agent_work_entries")} (thread_id, worker_thread_id, worker_update) WHERE worker_thread_id IS NOT NULL`,
+    raw`CREATE INDEX IF NOT EXISTS effect_agent_records_delivery_predecessor
+      ON ${table("effect_agent_canonical_records")} (thread_id, record_tag, sequence) WHERE message_id IS NOT NULL`,
+  ]).pipe(Effect.mapError((cause) => failure("create work entries", cause)));
 });
 
 const Header = Schema.Struct({

@@ -599,7 +599,7 @@ layer(testLayer)("Agent skills", (it) => {
         const threadId = ThreadId.make("skills-multi-run-thread");
 
         const Fill = Tool.make("fill", {
-          parameters: Schema.Struct({}),
+          parameters: Tool.EmptyParams,
           success: Schema.String,
         });
 
@@ -816,7 +816,7 @@ layer(testLayer)("Agent skills", (it) => {
 
         // 2. Reserved tool names are rejected when at least one enabled skill exists.
         const LoadCollision = Tool.make("load_skill", {
-          parameters: Schema.Struct({}),
+          parameters: Tool.EmptyParams,
           success: Schema.String,
         });
 
@@ -964,7 +964,7 @@ layer(testLayer)("Agent skills", (it) => {
 
         // 5. toolExposure pinning: load_skill and read_skill_file stay exposed even with empty initialToolNames.
         const Extra = Tool.make("extra", {
-          parameters: Schema.Struct({}),
+          parameters: Tool.EmptyParams,
           success: Schema.String,
         });
 

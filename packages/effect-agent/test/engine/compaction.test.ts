@@ -163,7 +163,7 @@ const failureFrom = <E>(exit: Exit.Exit<unknown, E>): E => {
 };
 
 const SearchTool = Tool.make("search", {
-  parameters: Schema.Struct({}),
+  parameters: Tool.EmptyParams,
   success: Schema.String,
 });
 

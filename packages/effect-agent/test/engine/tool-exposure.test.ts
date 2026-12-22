@@ -102,11 +102,11 @@ const Search = Tool.make("discover", {
   .annotate(ToolExecutionClass, "readonly")
   .addDependency(CurrentToolCatalog);
 
-const Read = Tool.make("read", { parameters: Schema.Struct({}), success: Schema.String });
-const Write = Tool.make("write", { parameters: Schema.Struct({}), success: Schema.String });
+const Read = Tool.make("read", { parameters: Tool.EmptyParams, success: Schema.String });
+const Write = Tool.make("write", { parameters: Tool.EmptyParams, success: Schema.String });
 
 const Status = Tool.make("status", {
-  parameters: Schema.Struct({}),
+  parameters: Tool.EmptyParams,
   success: Schema.String,
 }).annotate(PinnedTool, true);
 

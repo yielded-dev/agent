@@ -1453,7 +1453,7 @@ export const applyPostgresLayout = Effect.fnUntraced(function* (
   header: PostgresStorageHeader | undefined,
 ) {
   const sql = yield* SqlClient.SqlClient;
-  const { table, execute } = yield* makeSqlQuery(namespace);
+  const { table, execute, executeBatch } = yield* makeSqlQuery(namespace);
 
   if (header !== undefined) {
     if (header.layoutVersion === CurrentPostgresStorageVersion) return header;
@@ -1508,8 +1508,11 @@ export const applyPostgresLayout = Effect.fnUntraced(function* (
           }),
         ),
       );
-      for (const statement of Object.values(layout26IndexStatements))
-        yield* sql.unsafe(qualify(statement, namespace)).withoutTransform;
+      yield* executeBatch((raw) =>
+        Object.values(layout26IndexStatements).map((statement) =>
+          raw.unsafe(qualify(statement, namespace)),
+        ),
+      );
     }
     if (header.layoutVersion < 27)
       yield* upgradeExecutionCheckpoints(namespace).pipe(
@@ -1522,47 +1525,46 @@ export const applyPostgresLayout = Effect.fnUntraced(function* (
         ),
       );
     if (header.layoutVersion < 30) {
-      if (header.layoutVersion <= 27)
-        yield* execute(sql`DROP INDEX ${table("effect_agent_canonical_batches_last")}`);
-      // Retire only the derived generic snapshot cache. This step preserves the exact
-      // canonical and operational bytes; earlier layout conversions remain independent.
-      if (header.layoutVersion < 29)
-        yield* execute(sql`DROP TABLE ${table("effect_agent_checkpoints")}`);
-      yield* execute(
-        sql`DROP INDEX IF EXISTS ${table("effect_agent_records_delivery_predecessor")}`,
-      );
-      yield* execute(sql`DROP INDEX IF EXISTS ${table("effect_agent_work_entries_message")}`);
-      yield* execute(sql`DROP INDEX IF EXISTS ${table("effect_agent_work_entries_peer")}`);
+      yield* executeBatch((raw) => [
+        ...(header.layoutVersion <= 27
+          ? [raw`DROP INDEX ${table("effect_agent_canonical_batches_last")}`]
+          : []),
+        // Retire only the derived generic snapshot cache. This step preserves the exact
+        // canonical and operational bytes; earlier layout conversions remain independent.
+        ...(header.layoutVersion < 29
+          ? [raw`DROP TABLE ${table("effect_agent_checkpoints")}`]
+          : []),
+        raw`DROP INDEX IF EXISTS ${table("effect_agent_records_delivery_predecessor")}`,
+        raw`DROP INDEX IF EXISTS ${table("effect_agent_work_entries_message")}`,
+        raw`DROP INDEX IF EXISTS ${table("effect_agent_work_entries_peer")}`,
+      ]);
       yield* createSqlThreadWorkTables(namespace).pipe(
         Effect.mapError((cause) =>
           PostgresStorageError.make({ operation: cause.operation, message: cause.message, cause }),
         ),
       );
     }
-    yield* execute(
-      sql`UPDATE ${table("effect_agent_storage_version")} SET version=${CurrentPostgresStorageVersion} WHERE id=TRUE`,
-    );
-    yield* execute(
-      sql`UPDATE ${table("effect_agent_schema")} SET layout_version=${CurrentPostgresStorageVersion} WHERE singleton=1`,
-    );
+    yield* executeBatch((raw) => [
+      raw`UPDATE ${table("effect_agent_storage_version")} SET version=${CurrentPostgresStorageVersion} WHERE id=TRUE`,
+      raw`UPDATE ${table("effect_agent_schema")} SET layout_version=${CurrentPostgresStorageVersion} WHERE singleton=1`,
+    ]);
 
     // The enclosing transaction also rolls back DDL and backfill if final validation fails.
     return yield* readPostgresStorageHeader(namespace);
   }
-  for (const statement of layoutStatements)
-    yield* sql.unsafe(qualify(statement, namespace)).withoutTransform;
+  yield* executeBatch((raw) =>
+    layoutStatements.map((statement) => raw.unsafe(qualify(statement, namespace))),
+  );
   yield* createSqlThreadWorkTables(namespace).pipe(
     Effect.mapError((cause) =>
       PostgresStorageError.make({ operation: cause.operation, message: cause.message, cause }),
     ),
   );
-  yield* sql.unsafe(qualify(headerStatement, namespace)).withoutTransform;
-  yield* execute(
-    sql`INSERT INTO ${table("effect_agent_storage_version")} (id, version) VALUES (TRUE, ${CurrentPostgresStorageVersion})`,
-  );
-  yield* execute(
-    sql`INSERT INTO ${table("effect_agent_schema")} (singleton, layout_version, record_format) VALUES (1, ${CurrentPostgresStorageVersion}, ${CURRENT_RECORD_FORMAT})`,
-  );
+  yield* executeBatch((raw) => [
+    raw.unsafe(qualify(headerStatement, namespace)),
+    raw`INSERT INTO ${table("effect_agent_storage_version")} (id, version) VALUES (TRUE, ${CurrentPostgresStorageVersion})`,
+    raw`INSERT INTO ${table("effect_agent_schema")} (singleton, layout_version, record_format) VALUES (1, ${CurrentPostgresStorageVersion}, ${CURRENT_RECORD_FORMAT})`,
+  ]);
 
   return yield* readPostgresStorageHeader(namespace);
 });

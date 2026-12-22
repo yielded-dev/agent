@@ -104,6 +104,7 @@ import {
   type RunSubagentJoinRequest,
   type InterpreterOptions as RunOptions,
 } from "../engine/internal/interpreter-options.ts";
+import type { EncodedToolModelOutput } from "../engine/internal/tool-model-output.ts";
 import { MessagingHost } from "../engine/MessagingHost.ts";
 import {
   CurrentToolFailureObserver,
@@ -2448,6 +2449,7 @@ const make = Effect.fnUntraced(function* (bindings: ReadonlyArray<ResolvedBindin
         readonly recordId?: RecordId;
         readonly toolName?: string;
         readonly result: PersistedJson;
+        readonly modelOutput?: EncodedToolModelOutput | undefined;
         readonly isFailure: boolean;
         readonly budgetRejected?: true;
         readonly toolSelection?: Selection | undefined;
@@ -2476,6 +2478,7 @@ const make = Effect.fnUntraced(function* (bindings: ReadonlyArray<ResolvedBindin
           recordId: envelope.record.recordId,
           toolName: payload.toolName,
           result: payload.result,
+          ...(payload.modelOutput === undefined ? {} : { modelOutput: payload.modelOutput }),
           isFailure: payload.isFailure,
           ...(payload.budgetRejected === true ? { budgetRejected: true } : {}),
           ...(payload.toolSelection === undefined ? {} : { toolSelection: payload.toolSelection }),
@@ -2520,6 +2523,7 @@ const make = Effect.fnUntraced(function* (bindings: ReadonlyArray<ResolvedBindin
     const settled: Array<{
       id: string;
       result: PersistedJson;
+      modelOutput?: EncodedToolModelOutput | undefined;
       isFailure: boolean;
       budgetRejected?: true;
       toolSelection?: Selection | undefined;
@@ -5743,7 +5747,7 @@ const make = Effect.fnUntraced(function* (bindings: ReadonlyArray<ResolvedBindin
             ? Effect.void
             : Ref.set(haltRef, failure),
         ),
-        responseGate.withPermits(1),
+        Semaphore.withPermitsTraced(responseGate, 1, "DurableAgentRuntime.responseGate.wait"),
       );
 
       // Initial instruction metadata supports resumed context and compaction. The engine
@@ -6350,7 +6354,9 @@ const make = Effect.fnUntraced(function* (bindings: ReadonlyArray<ResolvedBindin
               );
 
               return "committed" as const;
-            }).pipe(responseGate.withPermits(1)),
+            }).pipe(
+              Semaphore.withPermitsTraced(responseGate, 1, "DurableAgentRuntime.responseGate.wait"),
+            ),
           ),
         checkToolDispatch: recordHalt(
           Effect.gen(function* () {
@@ -7592,7 +7598,13 @@ const make = Effect.fnUntraced(function* (bindings: ReadonlyArray<ResolvedBindin
                 ? {}
                 : { finishReason: verification.value.settlement.finishReason }),
             };
-          }).pipe(establishmentGate.withPermits(1)),
+          }).pipe(
+            Semaphore.withPermitsTraced(
+              establishmentGate,
+              1,
+              "DurableAgentRuntime.establishmentGate.wait",
+            ),
+          ),
         );
 
       const joinSubagent = (
@@ -10408,7 +10420,9 @@ const make = Effect.fnUntraced(function* (bindings: ReadonlyArray<ResolvedBindin
     });
   });
 
-  const recoverSubmission = Effect.fn("DurableAgentRuntime.recoverSubmission")(function* (
+  const recoverSubmission = Effect.fn("DurableAgentRuntime.recoverSubmission", {
+    captureStackTrace: false,
+  })(function* (
     submissionId: SubmissionId,
   ): Effect.fn.Return<RecoveryReport, DurableWorkerFailure> {
     const found = yield* ledger.lookup(SubmissionLookupById.make({ submissionId }));
@@ -10435,7 +10449,9 @@ const make = Effect.fnUntraced(function* (bindings: ReadonlyArray<ResolvedBindin
     return yield* recoverSnapshot(found.value, history);
   });
 
-  const discoverWork = Effect.fn("DurableAgentRuntime.discoverWork")(function* (
+  const discoverWork = Effect.fn("DurableAgentRuntime.discoverWork", {
+    captureStackTrace: false,
+  })(function* (
     request: ThreadWorkRequest,
   ): Effect.fn.Return<ThreadWorkPage, ThreadStoreError | WorkDiscoveryUnavailable> {
     const decoded = yield* Schema.decodeEffect(ThreadWorkRequest)(request).pipe(
@@ -11093,11 +11109,13 @@ const make = Effect.fnUntraced(function* (bindings: ReadonlyArray<ResolvedBindin
     }
   });
 
-  const recoverWork = Effect.fn("DurableAgentRuntime.recoverWork")((request: WorkRecoveryRequest) =>
-    recoverOwnedWork(request),
-  );
+  const recoverWork = Effect.fn("DurableAgentRuntime.recoverWork", {
+    captureStackTrace: false,
+  })((request: WorkRecoveryRequest) => recoverOwnedWork(request));
 
-  const runRecovery = Effect.fn("DurableAgentRuntime.runRecovery")(function* (
+  const runRecovery = Effect.fn("DurableAgentRuntime.runRecovery", {
+    captureStackTrace: false,
+  })(function* (
     options?: RecoverySweepOptions,
   ): Effect.fn.Return<RecoverySweepResult, DurableWorkerFailure> {
     const selected = options?.threadId;
@@ -11762,7 +11780,9 @@ const make = Effect.fnUntraced(function* (bindings: ReadonlyArray<ResolvedBindin
    * author/reason audit fields is the Phase 5 authorization boundary, identical to `abort`; the
    * authenticated operator surface is a P7 deliverable.
    */
-  const resolveUnknown = Effect.fn("DurableAgentRuntime.resolveUnknown")(function* (
+  const resolveUnknown = Effect.fn("DurableAgentRuntime.resolveUnknown", {
+    captureStackTrace: false,
+  })(function* (
     command: UnknownResolutionCommand,
   ): Effect.fn.Return<UnknownResolutionIntent, DurableResolveFailure | OperationDenied> {
     yield* operationAuthorizer.authorize(
@@ -11894,7 +11914,9 @@ const make = Effect.fnUntraced(function* (bindings: ReadonlyArray<ResolvedBindin
    * this service plus the mandatory resolver/reason audit fields is the Phase 5 authorization
    * boundary, identical to `abort`; the authenticated operator surface is a P7 deliverable.
    */
-  const resolveApproval = Effect.fn("DurableAgentRuntime.resolveApproval")(function* (
+  const resolveApproval = Effect.fn("DurableAgentRuntime.resolveApproval", {
+    captureStackTrace: false,
+  })(function* (
     command: ApprovalDecisionCommand,
   ): Effect.fn.Return<ApprovalDecisionIntent, DurableApprovalFailure | OperationDenied> {
     yield* operationAuthorizer.authorize(
@@ -12111,9 +12133,9 @@ const make = Effect.fnUntraced(function* (bindings: ReadonlyArray<ResolvedBindin
    * (`resolveApproval`). The mandatory `author`/`reason` audit fields (SEC-011) annotate the
    * structured operator log.
    */
-  const retryImpl = Effect.fn("DurableAgentRuntime.retry")(function* (
-    command: RetryCommand,
-  ): Effect.fn.Return<RecoveryReport, DurableRetryFailure> {
+  const retryImpl = Effect.fn("DurableAgentRuntime.retry", {
+    captureStackTrace: false,
+  })(function* (command: RetryCommand): Effect.fn.Return<RecoveryReport, DurableRetryFailure> {
     yield* operationAuthorizer.authorize(
       OperationAuthorizationRequest.make({
         operation: "retry",

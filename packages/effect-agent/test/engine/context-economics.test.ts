@@ -146,7 +146,7 @@ const failureFrom = <E>(exit: Exit.Exit<unknown, E>): E => {
 };
 
 const EmitTool = Tool.make("emit", {
-  parameters: Schema.Struct({}),
+  parameters: Tool.EmptyParams,
   success: Schema.Struct({ data: Schema.String }),
 });
 

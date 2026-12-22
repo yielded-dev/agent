@@ -257,7 +257,7 @@ layer(testLayer)("durable output and current-Run pruning", (it) => {
 
             const toolkit = Toolkit.make(
               Tool.make("search", {
-                parameters: Schema.Struct({}),
+                parameters: Tool.EmptyParams,
                 success: Schema.String,
               }).annotate(ToolExecutionClass, "readonly"),
               Tool.make("new_context", {

@@ -35,6 +35,10 @@ import { ToolParameterRejection } from "../core/ToolResult.ts";
 import { ModelCallUsage, RunUsageSummary, RunTotals } from "../core/Usage.ts";
 import { WorkerBudgetScope, WorkerRef, WorkerSource, WorkerStop } from "../core/Worker.ts";
 import { ContextHandoff } from "../engine/ContextWindow.ts";
+import {
+  EncodedToolModelOutputSchema,
+  type EncodedToolModelOutput,
+} from "../engine/internal/tool-model-output.ts";
 import { HistoryPrompt } from "./internal/history-prompt.ts";
 
 /** Stable identity of one canonical record. */
@@ -286,6 +290,7 @@ export class RunDurationExhausted extends Schema.TaggedClass<RunDurationExhauste
 
 const PersistedPromptMessages = Schema.toEncoded(Prompt.Prompt);
 const isPersistedPromptMessages = Schema.is(PersistedPromptMessages);
+const isPersistedToolModelOutput = Schema.is(EncodedToolModelOutputSchema);
 
 // Carry the native Prompt proof while preserving the existing JSON wire identity.
 const PersistedResponseMessages = PersistedJson.pipe(
@@ -294,6 +299,16 @@ const PersistedResponseMessages = PersistedJson.pipe(
     {
       identifier: "@effect-agent/thread/PersistedJson",
       expected: "persisted Effect AI Prompt messages",
+    },
+  ),
+);
+
+const PersistedToolModelOutput = PersistedJson.pipe(
+  Schema.refine(
+    (input): input is Schema.Json & EncodedToolModelOutput => isPersistedToolModelOutput(input),
+    {
+      identifier: "@effect-agent/thread/PersistedJson",
+      expected: "persisted Effect AI ToolModelOutputPart array",
     },
   ),
 );
@@ -333,6 +348,7 @@ export class ToolCallSettled extends Schema.TaggedClass<ToolCallSettled>(
   toolCallId: ToolCallId,
   toolName: BoundedName,
   result: PersistedJson,
+  modelOutput: Schema.optionalKey(PersistedToolModelOutput),
   isFailure: Schema.Boolean,
   /** Explicit engine evidence, never inferred from Tool result data. */
   budgetRejected: Schema.optionalKey(Schema.Literal(true)),
@@ -1364,6 +1380,7 @@ export const PromptRecordPayload = Schema.TaggedUnion({
     toolCallId: ToolCallId,
     toolName: BoundedName,
     result: Schema.Json,
+    modelOutput: Schema.optionalKey(EncodedToolModelOutputSchema),
     isFailure: Schema.Boolean,
   },
   CompactionCreated: CompactionCreated.fields,

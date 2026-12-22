@@ -430,7 +430,7 @@ layer(testLayer)("DUR P5 joining/joined queued input (plan §2.5)", (it) => {
       const runtime = yield* DurableAgentRuntime;
 
       const toolkit = Toolkit.make(
-        Tool.make("answer", { parameters: Schema.Struct({}), success: Schema.String }),
+        Tool.make("answer", { parameters: Tool.EmptyParams, success: Schema.String }),
       );
 
       const scripted = yield* makeScriptedModel((call) => [
@@ -489,7 +489,7 @@ layer(testLayer)("DUR P5 joining/joined queued input (plan §2.5)", (it) => {
       const runtime = yield* DurableAgentRuntime;
 
       const toolkit = Toolkit.make(
-        Tool.make("answer", { parameters: Schema.Struct({}), success: Schema.String }),
+        Tool.make("answer", { parameters: Tool.EmptyParams, success: Schema.String }),
       );
 
       const scripted = yield* makeScriptedModel((call) => [
@@ -616,7 +616,7 @@ layer(testLayer)("DUR P5 joining/joined queued input (plan §2.5)", (it) => {
       );
 
       const toolkit = Toolkit.make(
-        Tool.make("answer", { parameters: Schema.Struct({}), success: Schema.String }),
+        Tool.make("answer", { parameters: Tool.EmptyParams, success: Schema.String }),
       );
 
       const scripted = yield* makeScriptedModel((call) =>
@@ -690,7 +690,7 @@ layer(testLayer)("DUR P5 joining/joined queued input (plan §2.5)", (it) => {
         const runtime = yield* DurableAgentRuntime;
 
         const toolkit = Toolkit.make(
-          Tool.make("answer", { parameters: Schema.Struct({}), success: Schema.String }),
+          Tool.make("answer", { parameters: Tool.EmptyParams, success: Schema.String }),
         );
 
         const scripted = yield* makeScriptedModel((call) => [

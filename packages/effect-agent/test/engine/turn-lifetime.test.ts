@@ -43,7 +43,7 @@ layer(Layer.mergeAll(identifiers, ThreadHistory.layer))("Turn lifetime", (it) =>
         let modelFinalizers = 0;
 
         const tools = Toolkit.make(
-          Tool.make("next", { parameters: Schema.Struct({}), success: Schema.String }),
+          Tool.make("next", { parameters: Tool.EmptyParams, success: Schema.String }),
         );
 
         const model = Model.make(

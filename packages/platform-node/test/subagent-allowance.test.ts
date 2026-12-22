@@ -164,7 +164,7 @@ it.effect(
           const delegation = Subagent.make("research", {
             target: childDefinition,
             description: "Run bounded probes.",
-            parameters: Schema.Struct({}),
+            parameters: Tool.EmptyParams,
             success: Schema.Struct({ exhausted: Schema.Boolean }),
             failure: ProbeFailed,
             prepareInput: () => Effect.succeed("probe"),
