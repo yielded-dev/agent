@@ -47,28 +47,33 @@ const decodePostgresText = Schema.decodeEffect(PostgresText);
  */
 export const makeSqlQuery = Effect.fnUntraced(function* (namespace?: string) {
   const sql = yield* SqlClient.SqlClient;
+  const rawSql = sql.withoutTransforms();
   const postgres = sql.onDialectOrElse({ pg: () => true, orElse: () => false });
+
+  const validatePostgresParameters = Effect.fnUntraced(function* (
+    statement: Statement.Statement<unknown>,
+  ) {
+    for (const parameter of statement.compile(true)[1]) {
+      if (typeof parameter === "string") {
+        yield* decodePostgresText(parameter).pipe(
+          Effect.mapError((cause) =>
+            SqlError.SqlError.make({
+              reason: SqlError.UnknownError.make({
+                cause,
+                operation: "encode SQL parameter",
+                message: "Storage SQL text cannot be represented in PostgreSQL.",
+              }),
+            }),
+          ),
+        );
+      }
+    }
+  });
 
   const executePostgres = Effect.fnUntraced(function* <A extends object>(
     statement: Statement.Statement<A>,
   ) {
-    if (postgres) {
-      for (const parameter of statement.compile(true)[1]) {
-        if (typeof parameter === "string") {
-          yield* decodePostgresText(parameter).pipe(
-            Effect.mapError((cause) =>
-              SqlError.SqlError.make({
-                reason: SqlError.UnknownError.make({
-                  cause,
-                  operation: "encode SQL parameter",
-                  message: "Storage SQL text cannot be represented in PostgreSQL.",
-                }),
-              }),
-            ),
-          );
-        }
-      }
-    }
+    if (postgres) yield* validatePostgresParameters(statement);
 
     return yield* statement.withoutTransform;
   });
@@ -77,9 +82,24 @@ export const makeSqlQuery = Effect.fnUntraced(function* (namespace?: string) {
     ? executePostgres
     : <A extends object>(statement: Statement.Statement<A>) => statement.withoutTransform;
 
+  const executeBatch = Effect.fnUntraced(function* <
+    const S extends ReadonlyArray<Statement.Statement<unknown>>,
+  >(build: (raw: SqlClient.SqlClient) => S) {
+    const statements = build(rawSql);
+
+    if (postgres) {
+      for (const statement of statements) {
+        yield* validatePostgresParameters(statement);
+      }
+    }
+
+    return yield* rawSql.batch(statements);
+  });
+
   return {
     table: (name: string) => sql(namespace === undefined ? name : `${namespace}.${name}`),
     execute,
+    executeBatch,
   };
 });
 

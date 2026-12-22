@@ -37,6 +37,7 @@ import {
 import type { FrameworkMessage, WorkerBudgetScope } from "../../core/Worker.ts";
 import type { RunStepHook } from "../DurableStep.ts";
 import type { RunOptions, RunToolCallDescriptor } from "../RunOptions.ts";
+import { EncodedToolModelOutputSchema, type EncodedToolModelOutput } from "./tool-model-output.ts";
 
 /**
  * Validated response facts supplied by the interpreter. Messages include only this
@@ -57,6 +58,7 @@ export interface RunTurnToolResult {
   readonly toolCallId: ToolCallId;
   readonly toolName: string;
   readonly result: unknown;
+  readonly modelOutput?: EncodedToolModelOutput | undefined;
   readonly isFailure: boolean;
   readonly toolSelection?: Selection | undefined;
   readonly budgetRejected?: boolean | undefined;
@@ -391,6 +393,7 @@ export const RunTurnResumeSettledCallSchema = Schema.Struct({
   toolSelection: Schema.optionalKey(Selection),
   id: Schema.NonEmptyString,
   result: Schema.Json,
+  modelOutput: Schema.optionalKey(EncodedToolModelOutputSchema),
   isFailure: Schema.Boolean,
   /** Engine-owned rejection evidence; never inferred from the encoded result. */
   budgetRejected: Schema.optionalKey(Schema.Literal(true)),

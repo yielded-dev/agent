@@ -1067,7 +1067,7 @@ layer(testLayer)("DUR P4 DurableAgentRuntime", (it) => {
           const runtime = yield* DurableAgentRuntime;
 
           const Search = Tool.make("search", {
-            parameters: Schema.Struct({}),
+            parameters: Tool.EmptyParams,
             success: Schema.String,
           });
 
@@ -1260,11 +1260,11 @@ layer(testLayer)("RUN-026 durable compaction and usage re-seed", (it) => {
         yield* clearFailpoint;
 
         const inner = Toolkit.make(
-          Tool.make("query", { parameters: Schema.Struct({}), success: Schema.String }),
+          Tool.make("query", { parameters: Tool.EmptyParams, success: Schema.String }),
         );
 
         const outer = Toolkit.make(
-          Tool.make("orchestrate", { parameters: Schema.Struct({}), success: Schema.String })
+          Tool.make("orchestrate", { parameters: Tool.EmptyParams, success: Schema.String })
             .addDependency(ToolBroker)
             .annotate(ToolExecutionClass, "idempotent"),
         );
@@ -1412,7 +1412,7 @@ layer(testLayer)("RUN-026 durable compaction and usage re-seed", (it) => {
         yield* clearFailpoint;
 
         const tool = Tool.make("probe", {
-          parameters: Schema.Struct({}),
+          parameters: Tool.EmptyParams,
           success: Schema.String,
           failure: Schema.String,
           failureMode: "return",
@@ -1533,7 +1533,7 @@ layer(testLayer)("RUN-026 durable compaction and usage re-seed", (it) => {
 
         const toolkit = Toolkit.make(
           Tool.make("large_result", {
-            parameters: Schema.Struct({}),
+            parameters: Tool.EmptyParams,
             success: Schema.String,
             dependencies: [ContextWindow],
             // Retain a response boundary before dispatch for pending-batch recovery.

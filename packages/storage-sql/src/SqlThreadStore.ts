@@ -267,7 +267,9 @@ export const makeSqlThreadStoreKernel = Effect.fnUntraced(function* <
   });
 
   const makeAppend = (commit: SqlJournal<S, C, W, F>["append"], requireMaterialized: boolean) =>
-    Effect.fn("SqlThreadStore.append")(function* (request: AppendRequest) {
+    Effect.fn("SqlThreadStore.append", { captureStackTrace: false })(function* (
+      request: AppendRequest,
+    ) {
       const rawRequest = yield* prepareSqlAppend(request, options.offsetPrefix).pipe(
         Effect.provideService(CryptoDigest.Digest, crypto),
       );

@@ -84,13 +84,9 @@ const isTransactionFailure = Schema.is(
 );
 
 /** Inspect under the owner gate before any DDL; current headers commit together. */
-export const initializePostgresStorage = Effect.fn("PostgresStorage.initializeLayout")(function* ({
-  lockTimeout,
-  schema,
-}: {
-  readonly lockTimeout: number;
-  readonly schema: string;
-}) {
+export const initializePostgresStorage = Effect.fn("PostgresStorage.initializeLayout", {
+  captureStackTrace: false,
+})(function* ({ lockTimeout, schema }: { readonly lockTimeout: number; readonly schema: string }) {
   const sql = yield* SqlClient.SqlClient;
 
   const write = yield* makeWriteTransaction(sql, lockTimeout, schema);

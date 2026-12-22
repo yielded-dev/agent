@@ -125,7 +125,7 @@ it.effect("reports an unknown worker without replaying its uncertain operation",
 
       const toolkit = Toolkit.make(
         Tool.make("external_action", {
-          parameters: Schema.Struct({}),
+          parameters: Tool.EmptyParams,
           success: Schema.String,
         }),
       );
@@ -766,7 +766,7 @@ it.effect(
         const output = Schema.Struct({ answer: Schema.String });
 
         const toolkit = Toolkit.make(
-          Tool.make("pay", { parameters: Schema.Struct({}), success: output }),
+          Tool.make("pay", { parameters: Tool.EmptyParams, success: output }),
         );
 
         const child = Agent.withModel(
@@ -1173,7 +1173,7 @@ it.effect(
             success: Schema.String,
             needsApproval: true,
           }),
-          Tool.make("navigate", { parameters: Schema.Struct({}), success: Schema.String }),
+          Tool.make("navigate", { parameters: Tool.EmptyParams, success: Schema.String }),
         );
 
         const child = Agent.withModel(

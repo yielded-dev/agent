@@ -227,10 +227,7 @@ export const childMessages = (stdout: string): ReadonlyArray<ChildMessage> =>
       try {
         const parsed: unknown = JSON.parse(line);
 
-        return Option.match(decodeChildMessageOption(parsed), {
-          onNone: () => [],
-          onSome: (message) => [message],
-        });
+        return Option.toArray(decodeChildMessageOption(parsed));
       } catch {
         return [];
       }

@@ -257,7 +257,9 @@ export const readDoStorageHeader = Effect.fnUntraced(function* () {
 });
 
 /** Initialize fresh storage or atomically upgrade the exact released layouts 25–30. */
-const initializeDoStorageLayout = Effect.fn("DoStorage.initializeLayout")(function* () {
+const initializeDoStorageLayout = Effect.fn("DoStorage.initializeLayout", {
+  captureStackTrace: false,
+})(function* () {
   const sql = (yield* SqlClient.SqlClient).withoutTransforms();
 
   return yield* sql

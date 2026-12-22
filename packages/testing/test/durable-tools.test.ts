@@ -414,7 +414,7 @@ layer(testLayer)("DUR P5 durable Tools (prepared/settled, reconciliation, unknow
           });
 
           const Action = Tool.make("record_search", {
-            parameters: Schema.Struct({}),
+            parameters: Tool.EmptyParams,
             success: Schema.String,
           });
 
@@ -570,12 +570,12 @@ layer(testLayer)("DUR P5 durable Tools (prepared/settled, reconciliation, unknow
           .annotate(ToolExecutionClass, "readonly");
 
         const firstAction = Tool.make("first_action", {
-          parameters: Schema.Struct({}),
+          parameters: Tool.EmptyParams,
           success: Schema.String,
         }).annotate(ToolExecutionClass, "readonly");
 
         const lastAction = Tool.make("last_action", {
-          parameters: Schema.Struct({}),
+          parameters: Tool.EmptyParams,
           success: Schema.String,
         }).annotate(ToolExecutionClass, "readonly");
 
@@ -694,7 +694,7 @@ layer(testLayer)("DUR P5 durable Tools (prepared/settled, reconciliation, unknow
           const runtime = yield* DurableAgentRuntime;
 
           const discover = Tool.make("discover_tools", {
-            parameters: Schema.Struct({}),
+            parameters: Tool.EmptyParams,
             needsApproval: () => false,
             success: Schema.Struct({
               toolNames: Schema.Array(Schema.String),
@@ -705,12 +705,12 @@ layer(testLayer)("DUR P5 durable Tools (prepared/settled, reconciliation, unknow
             .annotate(ToolExecutionClass, "readonly");
 
           const action = Tool.make("selected_action", {
-            parameters: Schema.Struct({}),
+            parameters: Tool.EmptyParams,
             success: Schema.String,
           }).annotate(ToolExecutionClass, "readonly");
 
           const hidden = Tool.make("unselected_action", {
-            parameters: Schema.Struct({}),
+            parameters: Tool.EmptyParams,
             success: Schema.String,
           }).annotate(ToolExecutionClass, "readonly");
 
@@ -831,24 +831,24 @@ layer(testLayer)("DUR P5 durable Tools (prepared/settled, reconciliation, unknow
       yield* clearFailpoint;
 
       const discover = Tool.make("discover_tools", {
-        parameters: Schema.Struct({}),
+        parameters: Tool.EmptyParams,
         success: Schema.Struct({ toolNames: Schema.Array(Schema.String) }),
       })
         .annotate(DiscoveryTool, true)
         .annotate(ToolExecutionClass, "readonly");
 
       const action = Tool.make("selected_action", {
-        parameters: Schema.Struct({}),
+        parameters: Tool.EmptyParams,
         success: Schema.String,
       }).annotate(ToolExecutionClass, "readonly");
 
       const retired = Tool.make("retired_action", {
-        parameters: Schema.Struct({}),
+        parameters: Tool.EmptyParams,
         success: Schema.String,
       }).annotate(ToolExecutionClass, "readonly");
 
       const hidden = Tool.make("unselected_action", {
-        parameters: Schema.Struct({}),
+        parameters: Tool.EmptyParams,
         success: Schema.String,
       }).annotate(ToolExecutionClass, "readonly");
 
@@ -967,7 +967,7 @@ layer(testLayer)("DUR P5 durable Tools (prepared/settled, reconciliation, unknow
       const observed: Array<string> = [];
 
       const probe = Tool.make("scope_probe", {
-        parameters: Schema.Struct({}),
+        parameters: Tool.EmptyParams,
         success: Schema.String,
       });
 
@@ -1986,7 +1986,7 @@ layer(testLayer)("DUR P5 durable Tools (prepared/settled, reconciliation, unknow
 
         const tools = Toolkit.make(
           Tool.make("probe", {
-            parameters: Schema.Struct({}),
+            parameters: Tool.EmptyParams,
             success: Schema.String,
             failure: DurableStepError,
             ...(fault === "step-envelope" ? { dependencies: [DurableStep] } : {}),

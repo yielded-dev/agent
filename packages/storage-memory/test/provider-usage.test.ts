@@ -35,7 +35,7 @@ const usage = {
 };
 
 const toolkit = Toolkit.make(
-  Tool.make("lookup", { parameters: Schema.Struct({}), success: Schema.String }),
+  Tool.make("lookup", { parameters: Tool.EmptyParams, success: Schema.String }),
 );
 
 const definition = Agent.make("provider-usage", {
@@ -203,7 +203,7 @@ it.live(
       const tools = Toolkit.make(
         toolkit.tools.lookup,
         Tool.make("approve", {
-          parameters: Schema.Struct({}),
+          parameters: Tool.EmptyParams,
           success: Schema.String,
           needsApproval: true,
         }),

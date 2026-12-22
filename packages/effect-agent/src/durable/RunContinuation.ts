@@ -986,6 +986,7 @@ export const makeProgressWriter = Effect.fnUntraced(function* (
 ) {
   const reader = yield* ThreadReader;
   const gate = yield* Semaphore.make(1);
+  const withGate = Semaphore.withPermitsTraced(gate, 1, "RunContinuation.gate.wait");
   const cached = new Map<RunId, ProgressState>();
 
   let verifiedEmpty:
@@ -1713,10 +1714,7 @@ export const makeProgressWriter = Effect.fnUntraced(function* (
         return result;
       }
     },
-    (effect) =>
-      Effect.flatMap(CurrentRunWriter, (writer) =>
-        writer.withProgress(gate.withPermits(1)(effect)),
-      ),
+    (effect) => Effect.flatMap(CurrentRunWriter, (writer) => writer.withProgress(withGate(effect))),
   );
 
   const publishCaptured = Effect.fnUntraced(
@@ -1766,9 +1764,7 @@ export const makeProgressWriter = Effect.fnUntraced(function* (
       }
     },
     (effect) =>
-      Effect.flatMap(CurrentRunSettlement, (writer) =>
-        writer.withProgress(gate.withPermits(1)(effect)),
-      ),
+      Effect.flatMap(CurrentRunSettlement, (writer) => writer.withProgress(withGate(effect))),
   );
 
   const commit = (batch: CommitBatch) => captureFacts(batch).pipe(Effect.flatMap(commitCaptured));
@@ -1777,7 +1773,7 @@ export const makeProgressWriter = Effect.fnUntraced(function* (
     captureFacts(batch).pipe(Effect.flatMap(publishCaptured));
 
   const preflight = (batch: CanonicalBatch) =>
-    gate.withPermits(1)(
+    withGate(
       Effect.gen(function* () {
         const owned = yield* captureFacts(batch);
 
@@ -1786,7 +1782,7 @@ export const makeProgressWriter = Effect.fnUntraced(function* (
     );
 
   const reserve = (runId: RunId, probe: CanonicalBatch, bytes: number) =>
-    gate.withPermits(1)(
+    withGate(
       Effect.gen(function* () {
         const after = yield* tail;
 
@@ -1805,7 +1801,7 @@ export const makeProgressWriter = Effect.fnUntraced(function* (
         reservations.set(recordId, { runId, turn: state.continuation.turn, bytes, records: 1 });
 
         return yield* Effect.succeed(
-          gate.withPermits(1)(
+          withGate(
             Effect.sync(() => {
               reservations.delete(recordId);
             }),
@@ -1815,7 +1811,7 @@ export const makeProgressWriter = Effect.fnUntraced(function* (
     );
 
   const defer = (batch: CanonicalBatch) =>
-    gate.withPermits(1)(
+    withGate(
       Effect.gen(function* () {
         const after = yield* tail;
 
@@ -1879,7 +1875,7 @@ export const makeProgressWriter = Effect.fnUntraced(function* (
   };
 
   const check = (runId: RunId) =>
-    gate.withPermits(1)(
+    withGate(
       Effect.flatMap(CurrentRunWriter, (writer) => {
         if (writer.threadId !== threadId)
           return Effect.fail(failure("Progress writer belongs to another Thread"));

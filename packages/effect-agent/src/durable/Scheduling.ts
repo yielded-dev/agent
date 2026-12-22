@@ -553,7 +553,7 @@ const makeManagement = Effect.fnUntraced(function* (limits: SchedulingLimits) {
     return asSnapshot(changed, yield* currentMillis);
   });
 
-  const recover = Effect.fn("Scheduling.recover")(function* (
+  const recover = Effect.fn("Scheduling.recover", { captureStackTrace: false })(function* (
     scope: ScheduleScope,
     scheduleId: ScheduleId,
     expectedRevision: number,

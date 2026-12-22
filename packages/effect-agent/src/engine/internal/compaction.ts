@@ -97,6 +97,27 @@ export const estimateMessageTokens = (message: Prompt.Message): number => {
       }
 
       if (content !== undefined) projected = { ...message, content };
+    } else if (message.role === "tool") {
+      let content: Array<Prompt.ToolMessagePart> | undefined;
+
+      for (const [index, part] of message.content.entries()) {
+        if (part.type !== "tool-result" || part.modelOutput === undefined) continue;
+        let modelOutput: Array<Prompt.ToolModelOutputPart> | undefined;
+
+        for (const [outputIndex, output] of part.modelOutput.entries()) {
+          if (output.type !== "file" || !output.mediaType.startsWith("image/")) continue;
+          imageTokens += estimateImageTokens(output);
+          modelOutput ??= [...part.modelOutput];
+          modelOutput[outputIndex] = { ...output, data: "" };
+        }
+
+        if (modelOutput !== undefined) {
+          content ??= [...message.content];
+          content[index] = { ...part, modelOutput };
+        }
+      }
+
+      if (content !== undefined) projected = { ...message, content };
     }
 
     text = JSON.stringify(projected);
@@ -479,7 +500,12 @@ const partText = (part: Prompt.Message["content"][number] | string): string => {
       return `[tool call ${part.name.slice(0, 500)} ${jsonPreview(part.params, 500)}]`;
     }
     case "tool-result": {
-      return `[tool result ${part.name.slice(0, 500)}: ${jsonPreview(part.result, SUMMARY_TOOL_RESULT_CLIP)}]`;
+      const preview =
+        part.modelOutput === undefined
+          ? jsonPreview(part.result, SUMMARY_TOOL_RESULT_CLIP)
+          : Prompt.toolModelOutputToText(part.modelOutput).slice(0, SUMMARY_TOOL_RESULT_CLIP);
+
+      return `[tool result ${part.name.slice(0, 500)}: ${preview}]`;
     }
     default: {
       return `[${part.type}]`;

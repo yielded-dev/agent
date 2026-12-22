@@ -258,7 +258,7 @@ const makeRetentionCase = Effect.fnUntraced(function* (
   const lifecycle: Array<string> = [];
 
   const toolkit = Toolkit.make(
-    Tool.make("use_resource", { parameters: Schema.Struct({}), success: Schema.String }),
+    Tool.make("use_resource", { parameters: Tool.EmptyParams, success: Schema.String }),
     BookApproval,
   );
 

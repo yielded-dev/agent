@@ -1119,7 +1119,7 @@ layer(testLayer)("S2 durable attached Subagents (WP4 coordinator)", (it) => {
         researchDelegation.tool,
         Lookup,
         Tool.make("fail_lookup", {
-          parameters: Schema.Struct({}),
+          parameters: Tool.EmptyParams,
           success: Schema.String,
           failure: Failure,
           failureMode: "return",

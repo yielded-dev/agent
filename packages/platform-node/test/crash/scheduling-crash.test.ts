@@ -18,7 +18,6 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as ChildProcess from "effect/process/ChildProcess";
 import type * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SqlClientService from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
@@ -221,10 +220,13 @@ it.live(
 
           yield* awaitMarker(child, boundary);
           yield* child.kill({ killSignal: "SIGKILL" });
-          const exit = yield* child.exitCode.pipe(Effect.result);
+          const status = yield* child.exitStatus;
 
           yield* Fiber.join(stderrFiber);
-          expect({ boundary, killed: Result.isFailure(exit) }).toEqual({ boundary, killed: true });
+          expect({ boundary, status }).toEqual({
+            boundary,
+            status: { _tag: "Signaled", signal: "SIGKILL" },
+          });
 
           const crashed = yield* inspectDatabase(filename);
           const crashedRecord = crashed.records[0];

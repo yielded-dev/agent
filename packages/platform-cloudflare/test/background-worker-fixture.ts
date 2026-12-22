@@ -164,7 +164,7 @@ export const backgroundWorkers = Subagent.make("research", {
 });
 
 const reportCheckpoint = Tool.make("report_checkpoint", {
-  parameters: Schema.Struct({}),
+  parameters: Tool.EmptyParams,
   success: Schema.String,
 });
 

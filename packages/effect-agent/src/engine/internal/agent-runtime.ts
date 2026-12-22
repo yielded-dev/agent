@@ -221,6 +221,11 @@ import {
   validateSelection,
 } from "./tool-exposure.ts";
 import {
+  boundToolModelOutput,
+  restoreToolModelOutput,
+  type EncodedToolModelOutput,
+} from "./tool-model-output.ts";
+import {
   annotateToolSpanTerminalOutcome,
   restoreToolSpanFailureCause,
   stripToolSpanFailures,
@@ -748,6 +753,8 @@ interface TurnTrace {
     readonly id: string;
     readonly name: string;
     readonly encodedResult: unknown;
+    readonly modelOutput?: ReadonlyArray<Prompt.ToolModelOutputPart> | undefined;
+    readonly modelOutputEncoded?: EncodedToolModelOutput | undefined;
     readonly isFailure: boolean;
     readonly cause?: Cause.Cause<unknown> | undefined;
     /** Settled synthetically by budget rejection: no handler ran, exempt from repeated-failure folding. */
@@ -829,6 +836,9 @@ const turnToolResults = (
         toolCallId,
         toolName: result.name,
         result: result.encodedResult,
+        ...(result.modelOutputEncoded === undefined
+          ? {}
+          : { modelOutput: result.modelOutputEncoded }),
         isFailure: result.isFailure,
         ...(result.toolSelection === undefined ? {} : { toolSelection: result.toolSelection }),
         ...(result.budgetRejected === undefined ? {} : { budgetRejected: result.budgetRejected }),
@@ -2228,7 +2238,12 @@ const executePreparedToolCall = Effect.fnUntraced(function* <
   let terminalResultCommitted = false;
 
   let terminalResult:
-    | { readonly encodedResult: unknown; readonly isFailure: boolean; readonly result: unknown }
+    | {
+        readonly encodedResult: unknown;
+        readonly modelOutput?: ReadonlyArray<Prompt.ToolModelOutputPart> | undefined;
+        readonly isFailure: boolean;
+        readonly result: unknown;
+      }
     | undefined;
 
   let propagatedFailure: Cause.Cause<ToolExecutionError> | undefined;
@@ -2326,7 +2341,14 @@ const executePreparedToolCall = Effect.fnUntraced(function* <
           return;
         }
         terminal = true;
-        terminalResult = { encodedResult, isFailure: result.isFailure, result: result.result };
+        terminalResult = {
+          encodedResult,
+          ...(result.isFailure || result.modelOutput === undefined
+            ? {}
+            : { modelOutput: result.modelOutput }),
+          isFailure: result.isFailure,
+          result: result.result,
+        };
       }),
     ),
   );
@@ -2362,6 +2384,11 @@ const executePreparedToolCall = Effect.fnUntraced(function* <
       context.threadId,
     );
 
+    const boundedModelOutput =
+      !result.isFailure && result.modelOutput !== undefined
+        ? yield* boundToolModelOutput(result.modelOutput, resultBounds.maxBytes)
+        : undefined;
+
     // The ordinary JSON boundary remains required; only the public Class projection is optional.
     const successResult = result.isFailure
       ? undefined
@@ -2377,6 +2404,12 @@ const executePreparedToolCall = Effect.fnUntraced(function* <
       id: call.id,
       name: call.name,
       encodedResult,
+      ...(boundedModelOutput === undefined
+        ? {}
+        : {
+            modelOutput: boundedModelOutput.parts,
+            modelOutputEncoded: boundedModelOutput.encoded,
+          }),
       isFailure: result.isFailure,
       ...(failureCause === undefined ? {} : { cause: failureCause }),
     };
@@ -7733,6 +7766,7 @@ const toolBatchContinuation = <
             id: result.id,
             name: result.name,
             result: result.encodedResult,
+            ...(result.modelOutput === undefined ? {} : { modelOutput: result.modelOutput }),
             isFailure: result.isFailure,
             providerExecuted: false,
           }),
@@ -8235,6 +8269,12 @@ const makeResumeTurn = <
           id: settledCall.id,
           name: declared.name,
           encodedResult: settledCall.result,
+          ...(settledCall.modelOutput === undefined
+            ? {}
+            : {
+                modelOutput: restoreToolModelOutput(settledCall.modelOutput),
+                modelOutputEncoded: settledCall.modelOutput,
+              }),
           isFailure: settledCall.isFailure,
           ...(settledCall.budgetRejected === undefined
             ? {}
@@ -9563,10 +9603,11 @@ const completeRun = <AgentValue extends Agent.Any, Error, Requirements>(
  * Caller-contributed requirements, including Scope, remain visible; services supplied by
  * application Layers retain their application's lifetime.
  */
-const runProgram = Effect.fn("AgentRuntime.run")(function* <A extends Agent.Any, E, R>(
-  agent: A,
-  events: (onCompleted: CompletionValidator<A>) => Effect.Effect<RunCompleted, E, R>,
-) {
+const runProgram = Effect.fn("AgentRuntime.run", { captureStackTrace: false })(function* <
+  A extends Agent.Any,
+  E,
+  R,
+>(agent: A, events: (onCompleted: CompletionValidator<A>) => Effect.Effect<RunCompleted, E, R>) {
   return yield* completeRun(agent, events);
 });
 
@@ -9591,7 +9632,13 @@ export interface DetachedRun<Output, Error> {
   readonly usageReport: Effect.Effect<RunUsageReport>;
 }
 
-const startProgram = Effect.fn("AgentRuntime.start")(function* <A extends Agent.Any, E, R, H, HR>(
+const startProgram = Effect.fn("AgentRuntime.start", { captureStackTrace: false })(function* <
+  A extends Agent.Any,
+  E,
+  R,
+  H,
+  HR,
+>(
   agent: A,
   events: (
     options: RunOptions<H, HR>,

@@ -219,7 +219,7 @@ export const make = Effect.fnUntraced(function* <R>(
           return { ok: true as const, value: await action(selected, frame) };
         },
       )
-      .pipe(serial.withPermits(1), mapSessionFailure);
+      .pipe(Semaphore.withPermitsTraced(serial, 1, "BrowserUse.cdp.wait"), mapSessionFailure);
 
     if (!result.ok) return yield* result.error;
     // Only host-created failures belong in E; a protocol response with similar fields is data.

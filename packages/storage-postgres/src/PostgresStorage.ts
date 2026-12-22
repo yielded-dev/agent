@@ -186,10 +186,9 @@ export const threadStoreLayer = (options: PostgresStorageOptions = {}) =>
   );
 
 /** Export a quiesced current-layout store through a read-only snapshot; never run DDL. */
-export const exportThread = Effect.fn("PostgresStorage.exportThread")(function* (
-  request: ThreadExportRequest,
-  options: PostgresStorageOptions = {},
-) {
+export const exportThread = Effect.fn("PostgresStorage.exportThread", {
+  captureStackTrace: false,
+})(function* (request: ThreadExportRequest, options: PostgresStorageOptions = {}) {
   yield* checkExportSource(request.threadId);
   const config = yield* settings(options);
   const sql = yield* SqlClient.SqlClient;

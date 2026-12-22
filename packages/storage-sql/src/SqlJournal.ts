@@ -431,7 +431,7 @@ export const makeSqlJournalKernel = Effect.fnUntraced(function* <
   F extends Diagnostic,
 >(options: SqlJournalOptions<S, C, W, F>) {
   const sql = yield* SqlClient.SqlClient;
-  const { table: relation, execute } = yield* makeSqlQuery(options.namespace);
+  const { table: relation, execute, executeBatch } = yield* makeSqlQuery(options.namespace);
   const executions = yield* makeSqlExecutions(options.namespace);
   const physical = yield* makeCanonicalStorage(options.namespace);
 
@@ -770,11 +770,16 @@ export const makeSqlJournalKernel = Effect.fnUntraced(function* <
 
       const memberships = physicalChunk.flatMap((record) => record.memberships);
 
-      for (const chunk of Arr.chunksOf(memberships, 33))
-        yield* sql`INSERT INTO ${relation("effect_agent_record_runs")} ${sql.insert(chunk)}`.pipe(
-          execute,
-          Effect.mapError(storageError("index canonical Run membership")),
-        );
+      const membershipChunks = Arr.chunksOf(memberships, 33);
+
+      if (membershipChunks.length > 0) {
+        yield* executeBatch((raw) =>
+          membershipChunks.map(
+            (chunk) =>
+              raw`INSERT INTO ${relation("effect_agent_record_runs")} ${raw.insert(chunk)}`,
+          ),
+        ).pipe(Effect.mapError(storageError("index canonical Run membership")));
+      }
 
       for (const [index, record] of records.entries()) {
         const canonical = record.canonical;

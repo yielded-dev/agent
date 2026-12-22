@@ -374,7 +374,7 @@ export const makeSqlSubmissionLedgerKernel = Effect.fnUntraced(function* <
   const owner = journal.owner;
   const failpoint = { hit: options.hitFailpoint };
   const sql = yield* SqlClientService.SqlClient;
-  const { table: relation, execute } = yield* makeSqlQuery(options.namespace);
+  const { table: relation, execute, executeBatch } = yield* makeSqlQuery(options.namespace);
   const crypto = yield* CryptoDigest.Digest;
   const random = yield* SecureRandom.SecureRandom;
   const physical = yield* makeCanonicalStorage(options.namespace);
@@ -1928,22 +1928,17 @@ export const makeSqlSubmissionLedgerKernel = Effect.fnUntraced(function* <
           submission.submission_id,
         );
 
-        const sealed =
-          yield* sql`INSERT INTO ${relation("effect_agent_worker_stops")} (thread_id, terminal)
-          VALUES (${submission.thread_id}, ${terminal}) ON CONFLICT DO NOTHING RETURNING thread_id`.pipe(
-            execute,
-            Effect.mapError(sqlFailure(operation)),
-          );
-
-        yield* sql`INSERT INTO ${relation("effect_agent_abort_intents")} (submission_id, author, reason, requested_at)
+        const [sealed] = yield* executeBatch((raw) => [
+          raw`INSERT INTO ${relation("effect_agent_worker_stops")} (thread_id, terminal)
+          VALUES (${submission.thread_id}, ${terminal}) ON CONFLICT DO NOTHING RETURNING thread_id`,
+          raw`INSERT INTO ${relation("effect_agent_abort_intents")} (submission_id, author, reason, requested_at)
           SELECT submission_id, ${submission.principal}, ${`Worker assignment ${terminal}`}, ${now.iso}
           FROM ${relation("effect_agent_submissions")} WHERE thread_id = ${submission.thread_id} AND state <> 'settled'
           AND submission_id <> ${submission.submission_id}
           AND (joined_host_submission_id IS NULL OR joined_host_submission_id <> ${submission.submission_id}
-            OR input_applied_record_id IS NULL) ON CONFLICT DO NOTHING`.pipe(
-          execute,
-          Effect.mapError(sqlFailure(operation)),
-        );
+            OR input_applied_record_id IS NULL) ON CONFLICT DO NOTHING`,
+        ]).pipe(Effect.mapError(sqlFailure(operation)));
+
         if (sealed.length > 0) sealedTerminal = terminal;
       }
     }
@@ -2119,18 +2114,12 @@ export const makeSqlSubmissionLedgerKernel = Effect.fnUntraced(function* <
           now.iso,
         );
 
-        const sealed =
-          yield* sql`INSERT INTO ${relation("effect_agent_worker_stops")} (thread_id) VALUES (${validated.threadId}) ON CONFLICT DO NOTHING RETURNING thread_id`.pipe(
-            execute,
-            Effect.mapError(sqlFailure(operation)),
-          );
-
-        yield* sql`INSERT INTO ${relation("effect_agent_abort_intents")} (submission_id, author, reason, requested_at)
-        SELECT submission_id, ${validated.author}, 'Worker owner stopped the worker', ${now.iso}
-        FROM ${relation("effect_agent_submissions")} WHERE thread_id = ${validated.threadId} AND state <> 'settled' ON CONFLICT DO NOTHING`.pipe(
-          execute,
-          Effect.mapError(sqlFailure(operation)),
-        );
+        const [sealed] = yield* executeBatch((raw) => [
+          raw`INSERT INTO ${relation("effect_agent_worker_stops")} (thread_id) VALUES (${validated.threadId}) ON CONFLICT DO NOTHING RETURNING thread_id`,
+          raw`INSERT INTO ${relation("effect_agent_abort_intents")} (submission_id, author, reason, requested_at)
+          SELECT submission_id, ${validated.author}, 'Worker owner stopped the worker', ${now.iso}
+          FROM ${relation("effect_agent_submissions")} WHERE thread_id = ${validated.threadId} AND state <> 'settled' ON CONFLICT DO NOTHING`,
+        ]).pipe(Effect.mapError(sqlFailure(operation)));
 
         if (sealed.length > 0) yield* retainWorkerSeal(validated.threadId, null);
 

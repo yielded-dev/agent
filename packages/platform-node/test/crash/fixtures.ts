@@ -261,10 +261,7 @@ export const readSupplierRecords = (dir: string): ReadonlyArray<SupplierRecord> 
       try {
         const parsed: unknown = JSON.parse(line);
 
-        return Option.match(decodeSupplierRecord(parsed), {
-          onNone: () => [],
-          onSome: (record) => [record],
-        });
+        return Option.toArray(decodeSupplierRecord(parsed));
       } catch {
         return [];
       }

@@ -22,7 +22,7 @@ import * as Stream from "effect/Stream";
 let threadSequence = 0;
 
 const Progress = Tool.make("report_progress", {
-  parameters: Schema.Struct({}),
+  parameters: Tool.EmptyParams,
   success: Schema.Any,
 });
 
@@ -30,7 +30,7 @@ const Hosted = Tool.providerDefined({
   id: "test.hosted_progress",
   customName: "Hosted",
   providerName: "hosted",
-  parameters: Schema.Struct({}),
+  parameters: Tool.EmptyParams,
   success: Schema.Struct({ status: Schema.String }),
 })(undefined);
 

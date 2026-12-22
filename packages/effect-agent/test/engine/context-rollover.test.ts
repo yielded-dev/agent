@@ -50,7 +50,7 @@ const NewContext = Tool.make("new_context", {
 }).annotate(ContextRolloverTool, true);
 
 const Search = Tool.make("search", {
-  parameters: Schema.Struct({}),
+  parameters: Tool.EmptyParams,
   success: Schema.String,
   dependencies: [ContextWindow],
 });
