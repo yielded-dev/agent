@@ -71,7 +71,9 @@ const readRepositoryFile = Effect.fnUntraced(function* (path: string) {
 const readWorkflow = Effect.fnUntraced(function* (path: string) {
   const contents = yield* readRepositoryFile(path);
 
-  return yield* Schema.decodeUnknownEffect(WorkflowFile)(Yaml.parse(contents));
+  return yield* Schema.decodeUnknownEffect(WorkflowFile)(
+    yield* Effect.fromResult(Yaml.parse(contents)),
+  );
 });
 
 const workflowStep = (workflow: WorkflowFile, jobName: string, stepName: string) => {
