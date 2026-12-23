@@ -1,5 +1,13 @@
 # @yielded/agent-storage-sql
 
+## 0.1.0-beta.194
+
+### Patch Changes
+
+- [#1151](https://github.com/yielded-dev/agent/pull/1151) [`36ecf05`](https://github.com/yielded-dev/agent/commit/36ecf05c871747e84fd8eb4f061b5385d563dafa) Thanks [@danieljvdm](https://github.com/danieljvdm)! - Upgrade to Effect 4.2 (`peerDependencies` now require `effect` `^4.2.0`), preserve tool `modelOutput` through `AgentRuntime` and durable `ToolCallSettled` records, and batch multi-statement SQL operations with `SqlClient.batch`.
+- Updated dependencies [[`36ecf05`](https://github.com/yielded-dev/agent/commit/36ecf05c871747e84fd8eb4f061b5385d563dafa)]:
+  - @yielded/agent@0.1.0-beta.194
+
 ## 0.1.0-beta.193
 
 ### Patch Changes
