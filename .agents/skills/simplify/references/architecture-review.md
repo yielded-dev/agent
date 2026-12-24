@@ -1,24 +1,37 @@
-# Architecture review
+# Architecture review and special passes
 
-Use this when asked whether a large feature, branch, or subsystem is overbuilt. The result is a short memo: what to cut, what replaces it, what the reviewer gives up, and what stays. A review stops at the memo; implement only when that is also requested, and then report actual changes instead of estimates.
+Use this when evaluating whether a large feature, branch, or subsystem is overbuilt, auditing durability/verification machinery, or running an explicitly requested pre-production no-legacy pass. A review produces a short memo (what to cut, what replaces it, what the reviewer gives up, and what stays) and stops there unless implementation is also requested.
 
 ## Investigate
 
-1. Pin the scope: repository, reviewed head, and the real base and merge base for a branch or PR.
-2. Separate requirements from behavior. Requirements come from the request, repository guidance, external contracts, persisted data, and real consumers. Code and tests show what happens, not what must remain.
-3. List the major mechanisms in scope: jobs, queues, state machines, stores, adapters, service boundaries, and dependencies. For a whole feature, cover them all or say which you skipped.
-4. Sketch the smallest design that meets the requirements as if nothing existed yet, then compare it with the current one.
-5. For each mechanism, ask what would break if it vanished, whether an existing owner could do the job, and what else dies with it: callers, types, endpoints, UI states, tests, and docs. Follow callers beyond the diff.
-6. Give each mechanism a verdict: cut, keep with the requirement that needs it, or your call with the decision it hinges on. Keeping is a fine result; do not manufacture cuts.
+1. **Pin the scope:** repository, reviewed head, and the real base and merge base for a branch or PR.
+2. **Separate requirements from current behavior:** requirements come from the request, repo guidance, external contracts, persisted data, and real consumers.
+3. **Inventory major mechanisms:** jobs, queues, state machines, stores, adapters, service boundaries, and dependencies. Cover them all or state what was skipped.
+4. **Sketch from zero:** design the smallest solution that meets the requirements as if nothing existed yet, then diff against what exists.
+5. **Trace the blast radius:** for each mechanism, ask what breaks if it vanishes, whether an existing owner can absorb it, and what else dies with it (callers, types, endpoints, UI states, tests, docs). Follow callers beyond the diff.
+6. **Assign a verdict:** `cut`, `keep` (naming the requirement that needs it), or `your call` (naming the single hinge decision). Keeping is a fine outcome; never manufacture cuts.
 
-Use [durability and verification](durability-and-verification.md) when queues, journals, retries, or checks dominate the design.
+## Size estimates
 
-## Size
+Estimate production lines removed and added per cut (such as `-370 / +180`) from actual files at the reviewed head, not the feature diff. Count shared deletions once, never sum alternatives, and write `?` when unknown. Moving code is not removing it.
 
-Estimate production lines removed and added per cut, such as `−370 / +180`, from actual files and ranges at the reviewed head rather than the feature diff. Count shared deletions once and never add alternatives together. Mention tests or docs only when the change is large. Write `?` when the size is unknown. Moving code is not removing it.
+## Durability, validation, and agent prompts
 
-## Write
+Apply this check whenever queues, journals, retries, validation layers, or multi-stage checks dominate the design:
 
-Copy the [HTML template](../assets/review.html) and replace its bracketed text; its opening comment explains the step, tooltip, bar, diff, and decision markup. Write the HTML directly. There is no build step or data format, and the small script, which pins step details on tap and copies the reviewer's answers, stays as is. In order, the page shows the verdict and net lines, a before/after flow for each affected subsystem, one card per change pairing the reasoning and risk with a short real diff, the decisions the reviewer must make, and what stays or was not reviewed.
+- **Name the concrete failure:** a direct call with ordinary error handling is the default. Keep a queue, journal, receipt, or retry loop only when interruption, duplicate delivery, or uncertain external outcomes actually require it (see [operations and evolution](../../library-first/references/operations-and-evolution.md)).
+- **Cut duplicate checks:** validate untrusted boundaries and required authorization once; drop checks and mirror-implementation tests that add no independent guarantee.
+- **Audit agent prompts too:** remove mandatory serial proof steps or repeated reproductions that stall progress without reducing risk. Promote recurring checks to shared tooling via [feedback-loops](../../feedback-loops/SKILL.md).
+- **Measure latency through useful completion:** offloading work to a slow retry queue can worsen end-to-end latency even if the initial request returns faster.
 
-Let the diagrams and code carry the page. Put detail about a step in its tooltip rather than its label, keep each change to two sentences and one risk, and use plain names rather than proposal codes. Show actual code from the reviewed revision in diffs, mark any sketched replacement as such, and link evidence to that revision. Phrase each decision as a question with two concrete answers whose values read as instructions to the agent. For an answer in chat, use the same sections in Markdown.
+## Pre-production no-legacy pass
+
+Run **only** when explicitly asked to remove legacy compatibility in pre-production code. First verify no production consumer or persisted shape depends on the old path; preserve any load-bearing path and explain why.
+
+Inspect the branch (including untracked files) for adapters, deprecated aliases, dual reads/writes, old/new flags, and migration shims. Collapse onto the intended implementation and delete the retired flags, docs, and tests together. Judge the pass by retired paths and green checks, not deletion volume.
+
+## Write the memo
+
+For an interactive review page, copy [assets/review.html](../assets/review.html) and replace its bracketed text directly (no build step; keep the tap-to-pin and copy-answers script intact). Show in order: verdict and net lines, before/after flow per subsystem, one card per change (two sentences, one risk, short real diff from the reviewed revision), decisions phrased as concrete choices, and what stays or was skipped.
+
+For a chat memo, use the same sections in plain Markdown (bold labels, no `###` headings, no `---` rules, no em dashes), and walk open calls one at a time via [decisions](../../decisions/SKILL.md).

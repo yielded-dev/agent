@@ -1,35 +1,21 @@
 # Durable Objects
 
-Identify the object's identity, coordination scope, durable state, and callers. Preserve existing class and storage migration history.
+Identify the object's identity, coordination scope, durable state, and callers first. Preserve existing class names and storage migration history.
 
 ## State and concurrency
 
-Choose an object boundary around the entities that need coordination. Separate independent entities when scale requires it; a bounded singleton can still be an intentional coordinator. Evaluate its traffic and responsibilities before calling it a bottleneck.
-
-Use durable storage for state that must survive eviction or failure. Memory may cache durable values but cannot be the only record of acknowledged durable work. Prefer SQLite for new objects when appropriate; retain existing migration history and plan a storage migration explicitly for deployed classes.
-
-Understand input and output gates for the storage APIs in use. Synchronous SQLite operations without an intervening await can have different guarantees from operations separated by asynchronous work. Use a transaction for the required atomic unit. Avoid a blanket rule that every await breaks atomicity.
-
-Keep `blockConcurrencyWhile` short and tied to initialization or a specific invariant. Avoid external network work while holding it. Reconstruct necessary state after eviction and make initialization safe to repeat.
-
-Check schema changes against existing data, including partially completed upgrades when relevant. Consult the [rules of Durable Objects](https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/) and the installed storage API before relying on concurrency guarantees.
+- **Coordination boundary:** Scope each object to the entities that must coordinate. Split independent entities as scale requires, but evaluate traffic and responsibilities before calling a bounded singleton a bottleneck.
+- **Durable storage:** Persist any acknowledged state that must survive eviction or failure; memory is cache only. Prefer SQLite for new objects, keep migration history intact, and plan schema migrations explicitly for deployed classes (checking existing data and partially completed upgrades).
+- **Atomicity and gates:** Know the input/output gate behavior of your storage API ([rules of Durable Objects](https://developers.cloudflare.com/durable-objects/best-practices/rules-of-durable-objects/)). Synchronous SQLite ops without intervening awaits differ from async-separated ops; wrap required atomic units in a transaction rather than assuming every `await` breaks atomicity.
+- **`blockConcurrencyWhile`:** Keep it short and scoped to initialization or a concrete invariant, with no external network calls. Reconstruct needed state after eviction and keep initialization safe to repeat.
 
 ## Calls and lifecycle
 
-Use typed RPC for service calls where supported. Retain HTTP handling when the transport requires it, such as an incoming WebSocket upgrade. Keep caller authentication and authorization at the actual trust boundary.
+- **Transport and identity:** Prefer typed RPC for service calls; keep HTTP for transports that require it (such as incoming WebSocket upgrades). Enforce authentication and authorization at the trust boundary. Route repeat calls to the same identity and persist mappings for opaque generated IDs, since changing names or namespaces routes to a different object and storage.
+- **Alarms:** Each object holds one alarm time; setting a new one replaces the previous one. Store multiple deadlines in durable state and schedule the next due time. Keep alarm handlers retry- and interruption-safe, with explicit deduplication for external side effects ([alarm docs](https://developers.cloudflare.com/durable-objects/api/alarms/)).
+- **Hibernating WebSockets:** Reconstruct connection metadata from durable state or supported attachments on wake. Never rely on constructors, in-memory maps, or ordinary timers surviving eviction, and handle close/error paths so presence never goes stale ([WebSocket docs](https://developers.cloudflare.com/durable-objects/best-practices/websockets/)).
 
-Route repeat calls using the same intended object identity. Persist any mapping needed to recover an opaque generated ID. Changing naming or namespaces can route traffic to a different object with different storage.
+## Verification
 
-An object has one alarm time; setting it replaces the previous alarm. If the application owns multiple deadlines, keep those deadlines in durable state and schedule the next due time. Make alarm work safe under retries and interrupted execution. External side effects need their own deduplication strategy.
-
-Use hibernating WebSockets when that fits the connection lifecycle. Reconstruct connection metadata from durable state or supported attachments after waking. Do not assume a constructor, in-memory map, or ordinary timer survives eviction. Handle close and error paths without leaving stale application presence.
-
-Inspect the relevant [alarm](https://developers.cloudflare.com/durable-objects/api/alarms/) or [WebSocket](https://developers.cloudflare.com/durable-objects/best-practices/websockets/) documentation when modifying those behaviors.
-
-## Verify the boundary
-
-Follow repository policy for test placement and whether a committed regression is warranted. Reuse the existing Worker test environment and generated bindings. Avoid creating a standalone test configuration beside an established one.
-
-Choose verification based on the changed behavior: RPC response and failure, durable data after a new instance, retry-safe alarm handling, or connection state after hibernation. Include real migrations when schema behavior matters. In-memory mocks alone cannot establish platform storage or lifecycle semantics.
-
-Use [Cloudflare's testing guidance](https://developers.cloudflare.com/durable-objects/testing/) for runtime-specific helpers, checked against installed versions. Exercise the running application when tests are not warranted. State when eviction, retries, or multi-request coordination remain unverified.
+- **Environment:** Reuse the existing Worker test setup and generated bindings; do not add a parallel standalone test config. Check runtime helpers against installed versions and [Cloudflare's testing guidance](https://developers.cloudflare.com/durable-objects/testing/).
+- **Coverage:** Verify the changed behavior (RPC responses/failures, durable state across a fresh instance, retry-safe alarms, post-hibernation connection state) with real migrations when schemas change. In-memory mocks alone do not prove platform storage or lifecycle semantics. Exercise the running app if tests are not added, and state explicitly when eviction, retries, or multi-request coordination remain unverified.

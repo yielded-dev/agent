@@ -1,6 +1,6 @@
 # Server handlers and middleware
 
-Implement the shared contract with group handlers, application services, and layers. Confirm names against the installed Effect version; examples here use the `effect/http-api` surface.
+Implement the shared contract with group handlers, application services, and layers. Examples use `effect/http-api`; confirm signatures against the installed Effect version.
 
 - [Implement thin group handlers](#implement-thin-group-handlers)
 - [Declare security middleware in the shared contract](#declare-security-middleware-in-the-shared-contract)
@@ -10,7 +10,7 @@ Implement the shared contract with group handlers, application services, and lay
 
 ## Implement thin group handlers
 
-Resolve application services once in the group builder, then map every endpoint identifier to one handler. Use `Effect.fn` for callbacks that return Effects.
+Resolve application services once in the group builder, map each endpoint identifier to one handler, and use `Effect.fn` for Effect-returning callbacks.
 
 ```ts
 import { Effect } from "effect";
@@ -35,13 +35,12 @@ export const ProjectsHandlersLive = HttpApiBuilder.group(
 );
 ```
 
-Handlers receive decoded `params`, `query`, `headers`, and `payload`. Check cross-field invariants at this boundary when schemas cannot express them, then call one application workflow. Keep persistence, transactions, retries, and multi-service orchestration in services.
-
-Reconcile the service error channel with the endpoint contract here. Use `Effect.orDie` when an endpoint declares no service failures. Use `Effect.catchReason`, `Effect.catchReasons`, or `Effect.unwrapReason` when an application service wraps domain reasons: re-fail only reasons declared by the endpoint and turn unexpected infrastructure or invariant failures into defects. Finish when each handler's expected error type is a subset of the endpoint's declared error schema.
+- **Keep handlers thin.** Handlers receive decoded `params`, `query`, `headers`, and `payload`. Check cross-field invariants that schemas cannot express, then call one application workflow; keep persistence, transactions, retries, and multi-service orchestration in services.
+- **Reconcile the error channel.** Use `Effect.orDie` when an endpoint declares no service failures. When a service wraps domain reasons, use `Effect.catchReason`, `Effect.catchReasons`, or `Effect.unwrapReason` to re-fail only declared endpoint reasons and turn unexpected infrastructure or invariant failures into defects. Every handler's expected error type must be a subset of its endpoint's declared `error` schema.
 
 ## Declare security middleware in the shared contract
 
-Keep the middleware declaration in the shared contract package so server, OpenAPI, and generated clients see the same requirement. Keep its implementation out of that package.
+Put middleware declarations in the shared contract package so server, OpenAPI, and generated clients share the requirement; keep implementations out of the contract package.
 
 ```ts
 // packages/domain/src/http/authorization.ts
@@ -76,11 +75,11 @@ export const ProjectsApi = HttpApiGroup.make("projects")
   .prefix("/projects");
 ```
 
-`requiredForClient` makes the generated client require a matching client-side middleware layer. The security declaration also owns credential decoding and OpenAPI security metadata; do not manually decode an `Authorization` header for this case.
+`requiredForClient` requires a matching client middleware layer. The security declaration owns credential decoding and OpenAPI metadata; do not manually decode `Authorization` headers.
 
 ## Implement security middleware on the server
 
-A security middleware implementation is keyed by the names in its `security` object. It can use server-only services without leaking them into clients.
+Key security middleware implementations by the names in `security` so server-only services stay out of client bundles.
 
 ```ts
 // apps/api/src/http/Authenticate.ts
@@ -108,9 +107,9 @@ export const AuthenticateLive = Layer.effect(
 );
 ```
 
-Use ordinary `HttpApiMiddleware.Service` implementations for request logging, tenancy, correlation IDs, or other cross-cutting work that is not a declared security scheme. Those implementations may access `HttpServerRequest`, but they must decode raw headers, cookies, and external values before providing services. When middleware uses `requires` and `provides`, confirm ordering from the installed docs: the outer middleware that requires a service is attached before the inner middleware that provides it.
-
-Every error a middleware can return belongs in its `error` schema. Keep the server layer separate from the shared declaration so importing the contract never pulls secrets, repositories, or platform services into a client bundle.
+- **Non-security middleware.** Use ordinary `HttpApiMiddleware.Service` for request logging, tenancy, or correlation IDs. Decode raw headers, cookies, and external values from `HttpServerRequest` before providing services.
+- **Middleware ordering.** When using `requires` and `provides`, attach the outer middleware that requires a service before the inner middleware that provides it (confirm against installed docs).
+- **Declared errors and bundle isolation.** Include every returnable middleware error in its `error` schema, and keep server layers separate from contract declarations so importing the contract never pulls secrets, repositories, or platform services into clients.
 
 ## Assemble layers at the runtime edge
 
@@ -126,12 +125,10 @@ const ApiLive = HttpApiBuilder.layer(ApplicationApi, {
 );
 ```
 
-The exact HTTP platform/router/server layers vary by runtime. Keep that wiring at the entrypoint, provide all group and middleware layers, and let the type system expose missing requirements. Verify that the OpenAPI path composes with any API prefix as intended.
-
-For a conventional Node/Bun process, generated docs route, or serverless web handler, read [runtime-assembly.md](runtime-assembly.md).
-
-Transport-wide middleware such as CORS may wrap the final HTTP application. Keep API middleware for contract-visible behavior and runtime HTTP middleware for concerns that also apply to raw or non-API routes.
+- Wire runtime-specific HTTP platform/router/server layers at the entrypoint, provide all group and middleware layers, and let the type system flag missing requirements. Confirm `openapiPath` composes with any API prefix.
+- For Node/Bun servers, docs routes, or serverless web handlers, see [runtime-assembly.md](runtime-assembly.md).
+- Keep contract-visible behavior in API middleware and transport-wide concerns (such as CORS across raw and API routes) in runtime HTTP middleware.
 
 ## Use response escape hatches deliberately
 
-Return typed success values and declared errors for ordinary endpoints. Use `HttpServerResponse` when the boundary must pass through an upstream response, redirect, set cookies, stream, or control a non-default success status or body. Use Effect request and cookie APIs to parse boundary state. Reserve unsafe JSON response constructors for values whose safety is established elsewhere; encode ordinary typed 4xx failures through the endpoint's declared error schemas.
+Return typed success values and declared errors for ordinary endpoints. Use `HttpServerResponse` only for upstream passthroughs, redirects, setting cookies, streaming, or non-default success status/bodies. Parse boundary state with Effect request and cookie APIs, reserve unsafe JSON response constructors for already-validated values, and encode ordinary 4xx failures through declared error schemas.

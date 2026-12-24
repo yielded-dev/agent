@@ -9,16 +9,18 @@ metadata:
 
 # Project setup
 
-Build from the user's requirements and leave ordinary repository-owned files. Start with the existing repository, package boundaries, and commands. Dan's defaults are Cloudflare and Effect for new backend work, Alchemy for infrastructure, and Vite+ for TypeScript tooling, with justified exceptions. Preserve established choices unless changing them is in scope.
+Start from the existing repository, package boundaries, and commands, leaving ordinary repository-owned files. Dan's defaults for new backend work are Cloudflare and Effect, Alchemy for infrastructure, and Vite+ for TypeScript tooling; preserve established choices unless changing them is in scope.
 
-Read only the relevant branch:
+## References
 
-- Scaffold a repository or add a workspace package: [repository setup](references/repository-setup.md).
-- Establish the Vite+ and TypeScript foundation: [TypeScript defaults](references/default-typescript-repository.md).
-- Add or configure a Worker API: [Cloudflare API setup](references/cloudflare-worker-api.md).
-- Implement Effect behavior: [Effect](../effect/SKILL.md).
-- Declare infrastructure or deploy a temporary test stack: [Alchemy](../alchemy/SKILL.md).
+- **Scaffold a repository or add a workspace package:** [repository setup](references/repository-setup.md).
+- **Vite+ and TypeScript foundation:** [TypeScript defaults](references/default-typescript-repository.md).
+- **Worker API setup:** [Cloudflare API setup](references/cloudflare-worker-api.md).
+- **Effect implementation:** [Effect](../effect/SKILL.md).
+- **Infrastructure or temporary test stacks:** [Alchemy](../alchemy/SKILL.md).
+- **Reusable capabilities:** [library-first](../library-first/SKILL.md).
+- **Shared validation and benchmark commands:** [feedback-loops](../feedback-loops/SKILL.md).
 
-Use [library-first](../library-first/SKILL.md) for reusable capabilities and [feedback-loops](../feedback-loops/SKILL.md) for shared validation and benchmark commands. Reuse instructions already loaded.
+## Standalone rule
 
-Generated projects must work independently of this skill catalog and the Dev Kit CLI. Keep version-sensitive API guidance in installed dependencies, and use the resulting project's commands to verify its changed entrypoints.
+Generated projects must run independently of this skill catalog and the Dev Kit CLI. Keep version-sensitive API guidance in installed dependencies, and verify changed entrypoints using the project's own commands.

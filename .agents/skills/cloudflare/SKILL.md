@@ -10,21 +10,24 @@ metadata:
 
 # Cloudflare Workers
 
-Use the repository's architecture, commands, installed types, and runtime compatibility settings. Current documentation explains APIs; a maintenance task does not by itself call for a dependency or compatibility-date upgrade.
+Follow the repository's architecture, commands, installed types, and compatibility settings. Use current docs to check APIs, not as a reason to upgrade dependencies or compatibility dates during maintenance.
 
-Read for the changed boundary:
+## References
 
-- Worker handlers, streams, bindings, and verification: [Workers](references/workers.md).
-- Durable Object identity, storage, alarms, and WebSockets: [Durable Objects](references/durable-objects.md).
-- Wrangler commands, environments, deployment, and secrets: [Wrangler](references/wrangler.md).
-- Choosing between `cf`, Wrangler, and Alchemy, or discovering an API command: [CLI selection](references/cli.md).
-- Tracing, CPU attribution, or deployed measurements: [observability](../o11y/SKILL.md), then its [Cloudflare reference](../o11y/references/cloudflare.md) as needed.
-- Effect HTTP services and bindings at the Worker boundary: [Effect integration](../effect/references/api/cloudflare-workers.md).
-- Infrastructure declarations and deployment lifecycle: [Alchemy](../alchemy/SKILL.md).
-- An application using `@cloudflare/sandbox`: [Sandbox SDK](references/sandbox.md). Ordinary commands inside an agent sandbox do not require the SDK.
+- **Handlers, streams, bindings, and verification:** [Workers](references/workers.md).
+- **Identity, storage, alarms, and WebSockets:** [Durable Objects](references/durable-objects.md).
+- **Wrangler commands, environments, deploy, and secrets:** [Wrangler](references/wrangler.md).
+- **Choosing `cf`, Wrangler, or Alchemy, and API discovery:** [CLI selection](references/cli.md).
+- **Tracing, CPU profiling, and deployed measurements:** [observability](../o11y/SKILL.md) and its [Cloudflare reference](../o11y/references/cloudflare.md).
+- **Effect HTTP services and bindings:** [Effect integration](../effect/references/api/cloudflare-workers.md).
+- **Infrastructure declarations and lifecycle:** [Alchemy](../alchemy/SKILL.md).
+- **Apps using `@cloudflare/sandbox`:** [Sandbox SDK](references/sandbox.md) (not needed for ordinary commands inside an agent sandbox).
+- **Critical-path performance:** [measure-performance](../measure-performance/SKILL.md).
 
-Resolve the account, environment, and local or remote target before mutations. Preserve deployed storage migrations, existing authorization, and host ownership of task containers, previews, authentication, and capability URLs. Follow the repository's testing policy and verify the behavior at its actual runtime boundary.
+## Safety boundaries
 
-For critical-path changes, use [measure-performance](../measure-performance/SKILL.md). Reuse guidance already loaded and follow only the references needed for the current question.
+- **Target resolution:** Confirm account, environment, and local vs. remote target before any mutation.
+- **Preservation:** Keep deployed storage migrations, existing authorization, and host ownership of task containers, previews, authentication, and capability URLs intact.
+- **Verification:** Exercise changed behavior at its actual runtime boundary.
 
 Attribution is in [NOTICE](NOTICE); terms are in [LICENSE](LICENSE).

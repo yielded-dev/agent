@@ -1,7 +1,5 @@
 # Set up Effect
 
-Inspect the package boundaries and existing Effect version first. Use the repository's package manager and version policy to add Effect where it is needed. In a monorepo, make its source and instructions available at the root when that is how agents inspect installed APIs. Avoid an unrelated upgrade or copying a package-manager command from a different project.
-
-Ensure repository agent instructions direct Effect work to the installed `node_modules/effect/AGENTS.md`, require reading it completely before writing Effect code, and follow its relevant links. For APIs not covered there, consult `node_modules/effect/src`.
-
-Preserve existing agent guidance and keep one pointer to the installed source instead of copying library instructions into the repository.
+- **Inspect existing boundaries first.** Use the repository's package manager and version policy to add Effect where needed. In a monorepo, expose Effect's source and instructions at the root when agents inspect installed APIs there. Avoid unrelated upgrades or borrowing package-manager commands from other projects.
+- **Web client packages (Effect 4.2).** `effect` ships `effect/ui`, `effect/ui/html`, and `effect/ui/kit`. For React Atom, add the matching `@effect/atom-react` release and verify its React and scheduler peer ranges. When refreshing guidance, verify the npm `latest` tag and installed package exports. Older preview projects importing `@effect/ui` ship their own guide at `node_modules/@effect/ui/AGENTS.md`.
+- **Point agent instructions at installed docs.** Direct repository instructions to read `node_modules/effect/AGENTS.md` completely before writing Effect code, follow its relevant links, and consult `node_modules/effect/src` for uncovered APIs. Keep one pointer to the installed source rather than copying library instructions into the repository.

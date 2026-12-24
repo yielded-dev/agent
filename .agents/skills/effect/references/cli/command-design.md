@@ -1,6 +1,6 @@
 # Command design
 
-Model the CLI's public surface as a typed contract. Prefer a small root command, shared parent flags, focused subcommands, and Effect handlers.
+Model the CLI's public surface as a typed contract: small root command, shared parent flags, focused subcommands, and Effect handlers.
 
 ```ts
 import { Effect } from "effect";
@@ -59,22 +59,22 @@ export const command = root.pipe(Command.withSubcommands([deploy]));
 
 ## Input and help
 
-- Use arguments for essential positional identity and flags for optional behavior. Prefer named flags when position would be ambiguous.
-- Give public commands, arguments, and non-obvious flags descriptions. Add examples for quoting, shared flags, or surprising combinations.
-- Put cross-command inputs in `Command.withSharedFlags`; read them by yielding the parent command instead of duplicating parsing or reading globals.
-- Use `Flag.Literals` for closed vocabularies and schemas for structured values loaded from JSON, files, or environment boundaries.
-- Keep aliases additive and unsurprising. Never give two concepts the same short flag in one command path.
+- Use arguments for essential positional identity and named flags for optional or ambiguous inputs.
+- Document public commands, arguments, and non-obvious flags; add examples for quoting, shared flags, or non-obvious combinations.
+- Put cross-command inputs in `Command.withSharedFlags` and yield the parent command instead of re-parsing or reading globals.
+- Use `Flag.Literals` for closed vocabularies and schemas for structured JSON, file, or environment values.
+- Keep aliases additive and never reuse a short flag for two concepts along one command path.
 
 ## Interactive and automated use
 
-- Make every required value available non-interactively. A fallback `Prompt` may improve terminal use but must not be the only way to supply input.
-- Prompt only after deterministic discovery cannot choose safely. Summarize the detected state and the exact mutation before requesting confirmation.
-- Pair destructive execution with a genuine plan/apply split. `--dry-run` must run the real discovery and planning logic while skipping writes.
-- Require explicit `--yes` or an equivalent authorization flag when a non-interactive destructive path cannot prompt.
+- Make every required value supplyable non-interactively; a fallback `Prompt` must never be the sole input path.
+- Prompt only when deterministic discovery cannot choose safely, summarizing detected state and the exact mutation before asking.
+- Pair destructive commands with a real plan/apply split so `--dry-run` runs real discovery and planning while skipping writes.
+- Require explicit `--yes` (or an equivalent authorization flag) for non-interactive destructive paths that cannot prompt.
 
 ## Output contract
 
-- Treat human and machine output as separate renderers over the same result.
-- In `--json` mode, emit one documented schema-encoded value to stdout. Send no headings, spinners, progress, or warnings to stdout.
-- Use stderr for diagnostics and failures. Keep normal human output concise and stable enough for users to understand without reading source.
-- Do not expose stack traces for expected failures. Preserve causes for logs and tests, then render an actionable message at the executable boundary.
+- Render human and machine output through separate renderers over the same result.
+- In `--json` mode, write one documented schema-encoded value to stdout with no headings, spinners, progress, or warnings.
+- Send diagnostics and failures to stderr, keeping human output concise and self-explanatory.
+- Hide stack traces for expected failures; preserve causes for logs and tests, and render an actionable message at the executable edge.

@@ -2,11 +2,11 @@
   "version": 1,
   "selector": "effect",
   "name": "effect",
-  "baseDigest": "sha256:4f500b03af178e211c415ee79e5ebfec3cc8808c0a7bc329adc79e66650ca555",
+  "baseDigest": "sha256:908fb9fb52c38b999c86687beca2cb762cb428ae0ff012e11a5b1a17eb7bc19c",
   "source": {
     "type": "git",
     "source": "dan-skills",
     "repository": "https://github.com/danieljvdm/skills.git",
-    "resolved": "0d50b6c37d3afb8b153dac6bff52e8ccac756cab"
+    "resolved": "afcea4132ca52386590e4701573d413788fac73b"
   }
 }

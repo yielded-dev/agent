@@ -1,22 +1,30 @@
 ---
 name: simplify
-description: Review or simplify code and workflows by questioning architecture and removing unnecessary machinery while preserving required behavior.
+description: Review or simplify code and workflows by deleting unnecessary concepts, state, indirection, and work while preserving required behavior and public contracts.
 disable-model-invocation: true
 ---
 
 # Simplify
 
-Start from the requested outcome and what it actually requires. Follow repository guidance and keep the review focused on that outcome. Look for unnecessary work, complexity, and weak assumptions in the solution. Distinguish inherited assumptions from user requirements and external contracts. Current code and tests establish what happens, not by themselves what must remain.
+Reduce concepts, state, indirection, and work, not just line count. Follow the order: **delete > simplify > optimize > automate**. Preserve real capabilities, public contracts, error behavior, and lifecycle guarantees (cutting a user feature is a product call, never a cleanup).
 
-Prefer deleting over simplifying, simplifying over optimizing, and optimizing over automating. Question whether whole responsibilities, subsystems, dependencies, alternate paths, and handoffs need to exist before cleaning up their implementation. Sketch the smallest design that satisfies the actual requirements; treat the current architecture as a candidate, not a constraint. Reassess what becomes unnecessary after each proposed removal. Optimize or automate only when the task calls for it.
+Current code and tests establish what happens, not what must remain. Treat the existing architecture as a candidate, not a constraint.
 
-Match the requested deliverable. A review produces findings and tradeoffs for a reviewer to decide; an implementation request authorizes justified changes within scope. For a large feature, branch, or architecture review, follow the [architecture review workflow](references/architecture-review.md) and write a short memo of what to cut, what replaces it, and what stays. When implementation is already requested, use that reasoning to guide the work without adding a report approval gate. Small, focused changes do not need the full workflow.
+## Tactics
 
-Check relevant callers, stored data, and operational dependencies before removing behavior. Use a reversible candidate diff and focused checks when dependencies are uncertain. If deletion would change the assignment, make that choice explicit. If no worthwhile simplification is supported, leave the implementation alone and explain what makes the current machinery necessary. Judge simplification by responsibilities and maintenance removed, not code moved, renamed, or a deletion quota.
+- **Question whole responsibilities first:** before tidying code, ask whether the subsystem, queue, wrapper, config flag, or handoff needs to exist at all. Reassess what else dies with each removal.
+- **Inversion lens:** ask *"how do we delete 40 to 50% of this while keeping the exact same behavior?"*
+- **Compose parallel lenses on big scopes:** for large PRs or subsystems, fan out disjoint read-only lenses via [orchestrate](../orchestrate/SKILL.md) (dead code and single-use wrappers, derivable or duplicate state, reimplemented framework primitives, leaky APIs, wasted hot-path work, and the inversion lens), judged by one lossless skeptic pass on a strong model against real callers and tests.
+- **Read fresh on repeat passes:** inspect current files and callers directly rather than only the last diff, so fixes that expose new redundancy get caught.
+- **Reject complexity-shifting churn:** skip cosmetic rewrites and edits that just push complexity into a neighboring file. A clean pass with zero edits is a great result.
+- **Keep real boundaries:** preserve small reusable library seams (see [library-first](../library-first/SKILL.md)) and Effect service/scope boundaries; collapse pass-through layers that hide no real decision.
 
-Keep the minimum useful implementation, including inside libraries. Preserve a small boundary that owns reusable behavior; remove machinery that the current contract does not need. The [library-first](../library-first/SKILL.md) guidance owns that distinction. In Effect code, preserve service requirements, typed failures, and scoped lifetimes; use existing primitives rather than replacing them with custom wrappers.
+## Matching the deliverable
 
-- Reviewing durability, validation, verification stages, or agent prompts: [durability and verification](references/durability-and-verification.md).
-- Explicitly requested pre-production removal of legacy compatibility: [no-legacy pass](references/no-legacy.md). Ordinary simplification does not establish that premise.
+- **Small or focused change:** check callers, stored data, and dependencies directly, simplify in place, and verify with affected tests and typechecks.
+- **Large feature, branch, durability audit, or explicit pre-production no-legacy pass:** read [architecture review](references/architecture-review.md). A review stops at the memo; implement only when requested.
+- **Critical-path changes:** verify with [measure-performance](../measure-performance/SKILL.md).
 
-Preserve required contracts and usable pending or error states. Use existing evidence and relevant checks; small changes do not need a new audit, checklist, benchmark suite, or permanent proof artifact. Critical-path changes still need [performance evidence](../measure-performance/SKILL.md). Report the removed mechanism and any constraint that required it to remain when useful to review the change.
+Report what was removed, any constraint that required keeping a mechanism, and anything you could not verify.
+
+Attribution is in [NOTICE](NOTICE).

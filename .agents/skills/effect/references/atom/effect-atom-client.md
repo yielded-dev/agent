@@ -1,6 +1,6 @@
 # Effect API clients
 
-Derive clients from the shared `HttpApi`; keep request types, response types, and expected errors owned by the contract.
+Derive clients from the shared `HttpApi` so request types, response types, and expected errors stay owned by the contract.
 
 - [Inventory the client boundary](#inventory-the-client-boundary)
 - [Build one Atom API service](#build-one-atom-api-service)
@@ -10,11 +10,11 @@ Derive clients from the shared `HttpApi`; keep request types, response types, an
 
 ## Inventory the client boundary
 
-Trace the affected queries and mutations through their `RegistryProvider`, runtime, `AtomHttpApi.Service`, and reactivity keys. Expand the inspection only when ownership or invalidation crosses another boundary. Confirm installed `effect` and `@effect/atom-react` versions before copying signatures.
+Trace affected queries and mutations through their `RegistryProvider`, runtime, `AtomHttpApi.Service`, and reactivity keys. Expand inspection only when ownership or invalidation crosses another boundary, and verify installed `effect` and `@effect/atom-react` versions before copying signatures.
 
 ## Build one Atom API service
 
-Create one module-scoped runtime factory and one `AtomHttpApi.Service`. Share a memo map when multiple client services must reuse layers.
+Define a module-scoped `AtomHttpApi.Service` for the contract. Its default `Atom.runtime` factory shares layers and mutation invalidation across clients in the same registry; pass one custom `Atom.context()` across those clients only when the app needs shared global layers.
 
 ```ts
 import { Effect, Layer } from "effect";
@@ -33,23 +33,19 @@ export const AuthenticateClient = HttpApiMiddleware.layerClient(
 
 const ApiHttpClient = Layer.mergeAll(FetchHttpClient.layer, AuthenticateClient);
 
-export const appRuntime = Atom.context({
-  memoMap: Layer.makeMemoMapUnsafe(),
-});
-
-export const ApiClient = AtomHttpApi.Service()("ApiClient", {
+export class ApiClient extends AtomHttpApi.Service<ApiClient>()("ApiClient", {
   api: ApplicationApi,
   httpClient: ApiHttpClient,
-  runtime: appRuntime,
-  baseUrl: "/api",
   transformClient: (client) =>
     HttpClient.mapRequest(client, (request) =>
       HttpClientRequest.setHeader(request, "x-request-id", requestId()),
     ),
-});
+}) {}
 ```
 
-Define the runtime, service, key constructors, queries, and mutations outside React renders. Keep browser-only identity access behind the client boundary. When contract middleware sets `requiredForClient`, satisfy it with `HttpApiMiddleware.layerClient` in the `httpClient` layer. Reserve `transformClient` for transport-wide behavior such as correlation headers, base URL changes, tracing, or retries; do not bypass declared API security with an unrelated raw header transform.
+- Define the runtime, service, key constructors, queries, and mutations outside React renders, keeping browser-only identity access behind the client boundary.
+- Satisfy `requiredForClient` contract middleware with `HttpApiMiddleware.layerClient` in `httpClient`.
+- Reserve `transformClient` for transport-wide concerns (correlation headers, base URL, tracing, retries); never bypass declared API security with a raw header transform.
 
 ## Define queries
 
@@ -62,22 +58,21 @@ export const projectKeys = {
 export const projectAtom = Atom.family((projectId: ProjectId) =>
   ApiClient.query("projects", "getProject", {
     params: { projectId },
+    staleTime: "30 seconds",
     timeToLive: "5 minutes",
     reactivityKeys: projectKeys.project(projectId),
-  }).pipe(Atom.swr({ staleTime: "30 seconds", revalidateOnMount: true })),
+  }),
 );
 ```
 
-`query(group, endpoint, request)` returns an `Atom<AsyncResult<...>>`. The service memoizes encoded request keys internally; a public `Atom.family` still expresses domain ownership and cache policy through a stable scalar or Effect `Hash`/`Equal` key.
+`query(group, endpoint, request)` returns an `Atom<AsyncResult<...>>` memoized by Effect equality on request and options. Wrap it in a public family like `projectAtom(id)` so callers share one option policy.
 
-Query options have distinct jobs:
-
-- `timeToLive` controls idle registry retention;
-- `reactivityKeys` registers invalidation subscriptions;
-- `serializationKey` enables decoded-only hydration serialization and is not the runtime cache key;
-- `responseMode` changes the response and error shape.
-
-Keep secrets out of serialization keys, URL state, hydration payloads, and client-visible layers.
+- `staleTime`: enables stale-while-revalidate on mount and lets a fresh hydrated success satisfy the initial read. Configure custom focus signals or mount policies once in an explicit `Atom.swr` wrapper.
+- `timeToLive`: controls idle registry retention.
+- `reactivityKeys`: registers invalidation subscriptions.
+- `serializationKey`: gives a decoded-only query a hydration identity (include resource ID and distinguishing filters).
+- `responseMode`: changes response and error shape.
+- **No secrets in client state.** Keep secrets out of serialization keys, URL state, hydration payloads, and client-visible layers.
 
 ## Define mutations and invalidation
 
@@ -93,17 +88,10 @@ await updateProject({
 });
 ```
 
-Successful mutations invalidate matching keys; failed mutations do not. Centralize reactivity-key constructors because mismatched strings fail silently. When one mutation affects several exact keys, flatten their arrays; an array containing key arrays registers those nested arrays as different keys.
-
-Exact array keys invalidate only exact matches. Record-form keys are hierarchical in the installed Effect implementation: a property registers both its broad name and each `property:id` combination. Confirm this against the installed version before relying on it.
-
-Choose invalidation breadth from the server write:
-
-- invalidate an entity key when only its detail changed;
-- invalidate the collection when membership, ordering, totals, or filters can change;
-- invalidate every affected namespace when a write crosses aggregates.
-
-Combine invalidation with manual refresh only when two requests are intended. Keep mutation-dependent sequencing and optimistic state in the owning workflow atom. React renders and dispatches; view-local input and presentation state can stay in React. See [workflows](effect-atom-workflows.md) when the action needs optimistic updates, navigation, or other follow-up behavior.
+- **Success-only invalidation.** Successful mutations invalidate matching keys; failed mutations do not. Centralize key constructors because mismatched strings fail silently, and flatten combined arrays (nested arrays register as different keys).
+- **Array vs record keys.** Exact array keys match strictly. Record-form keys are hierarchical in installed Effect (registering both the broad property name and each `property:id`); confirm against the installed version before relying on it.
+- **Scope invalidation to the write:** entity key for detail-only edits, collection key when membership/ordering/totals/filters can change, and every affected namespace when a write crosses aggregates.
+- **Avoid double-fetching.** Combine invalidation with manual refresh only when two requests are intended. Put mutation sequencing and optimistic state in a workflow atom (see [workflows](effect-atom-workflows.md)); keep view-local state in React.
 
 ## Use a direct client outside React
 
@@ -130,4 +118,4 @@ const program = Effect.gen(function* () {
 }).pipe(Effect.provide([FetchHttpClient.layer, AuthenticateClient, AccessTokenLive]));
 ```
 
-Use the direct client in services, scripts, tests, and non-React applications. Provide every required contract middleware at the client composition root. Transform the underlying `HttpClient` once for non-contract headers, tracing, retry, or base behavior rather than repeating it at every call site.
+Use `HttpApiClient.make` in services, scripts, tests, and non-React apps. Provide all required contract middleware at the composition root and apply non-contract `HttpClient` transforms (headers, tracing, retry, base behavior) once there.

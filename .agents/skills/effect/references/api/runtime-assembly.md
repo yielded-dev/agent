@@ -1,6 +1,6 @@
 # Standard runtime assembly
 
-Use this branch for conventional Node/Bun processes, generated documentation, and Web-standard handlers. Confirm platform package names against the installed versions.
+Use this pattern for Node/Bun servers, generated docs, and Web-standard handlers. Confirm platform package names against installed versions.
 
 ## Compose routes before choosing the runtime
 
@@ -24,7 +24,7 @@ const DocsRoute = HttpApiScalar.layer(ApplicationApi, { path: "/docs" });
 const AllRoutes = Layer.mergeAll(ApiRoutes, DocsRoute);
 ```
 
-Build the typed API route and documentation route from the same contract. Merge raw routes here only when the API schema cannot represent their transport, and ensure they independently enforce equivalent identity and security behavior.
+Build API and docs routes from the same contract. Merge raw routes here only when the API schema cannot model their transport, and enforce equivalent identity and security rules on them independently.
 
 ## Run a long-lived server
 
@@ -36,7 +36,7 @@ const HttpServerLive = HttpRouter.serve(AllRoutes).pipe(
 Layer.launch(HttpServerLive).pipe(NodeRuntime.runMain);
 ```
 
-Use the matching platform server layer for Bun or another runtime. Keep the platform choice at this composition root.
+Swap in the matching platform server layer for Bun or another runtime; keep platform selection at this composition root.
 
 ## Export a Web handler
 
@@ -46,4 +46,4 @@ export const { handler, dispose } = HttpRouter.toWebHandler(
 );
 ```
 
-Use the Web handler for serverless and framework adapters that accept standard `Request` and `Response` values. Preserve and call `dispose` when the host has a lifecycle hook; do not recreate the handler and its runtime for every request.
+Use for serverless and framework adapters accepting standard `Request`/`Response`. Reuse one handler and runtime across requests, and wire `dispose` to the host's shutdown hook when available.

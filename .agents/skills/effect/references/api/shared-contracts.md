@@ -22,11 +22,13 @@ packages/domain/
         └── index.ts
 ```
 
-Export the root API, contract-visible middleware declarations, and any genuinely reusable schemas. Keep middleware implementations, server handlers, React, database clients, secrets, platform bindings, and runtime layers out of this package. A workspace export map can expose `./http`, `./models`, and endpoint subpaths when consumers need them.
+- Export the root API, contract-visible middleware declarations, and genuinely reusable schemas.
+- Keep middleware implementations, server handlers, React, database clients, secrets, platform bindings, and runtime layers out of this package.
+- Expose `./http`, `./models`, and endpoint subpaths via a workspace export map when consumers need them.
 
 ## Model the wire
 
-Use schemas for every external value. Prefer reusable named classes for DTOs, branded scalar schemas for identifiers, and serializable tagged errors with HTTP status metadata for expected failures.
+Use schemas for every external value: reusable named classes for DTOs, branded scalar schemas for identifiers, and serializable tagged errors with HTTP status metadata for expected failures.
 
 ```ts
 import { Schema } from "effect";
@@ -48,13 +50,13 @@ export class ProjectNotFoundError extends Schema.TaggedError<ProjectNotFoundErro
 export const ProjectNotFound = ProjectNotFoundError.pipe(HttpApiSchema.status("NotFound"));
 ```
 
-Keep success schemas limited to successful values. Put every expected 4xx/5xx failure in `error`; defects remain defects. Reuse a tuple of transport errors only when the same set is genuinely standard across endpoints.
-
-Make DTOs describe the wire exactly. If clients receive `id`, expose `id` even when a persistence model uses `publicId`; map between them in a small boundary function. Keep endpoint-specific request DTOs beside their endpoint and move a DTO into shared models only when multiple contracts reuse the same concept.
+- **Separate success from failure.** Put only successful values in `success` and expected 4xx/5xx failures in `error`; leave defects as defects. Reuse a shared transport-error tuple only when endpoints genuinely share the same set.
+- **Match the wire exactly.** Expose `id` if clients receive `id`, even when persistence uses `publicId`, mapping in a small boundary function.
+- **Keep DTOs local until shared.** Place endpoint-specific request DTOs beside their endpoint; move them into shared models only when multiple contracts reuse the concept.
 
 ## Define one endpoint per file
 
-An endpoint declares the complete request and response contract inline.
+Declare the complete request and response contract inline.
 
 ```ts
 import { HttpApiEndpoint } from "effect/http-api";
@@ -69,9 +71,9 @@ export const GetProjectEndpoint = HttpApiEndpoint.get("getProject", "/projects/:
 });
 ```
 
-Use the operation identifier as a stable protocol name: handlers and generated clients address it directly. Represent optional query values with the installed version's optional schema operator, such as `Schema.optionalKey`.
-
-If headers use `Schema.Class`, generated client input may require a constructed class instance rather than a structurally similar object. Encode a representative instance in a test so this contract stays explicit.
+- Treat the operation identifier as a stable protocol name addressed directly by handlers and generated clients.
+- Use the installed optional schema operator (such as `Schema.optionalKey`) for optional query values.
+- When headers use `Schema.Class`, generated clients may require a constructed class instance rather than a plain object; encode a representative instance in a test if needed to keep the contract explicit.
 
 ## Compose groups and the root
 
@@ -86,4 +88,4 @@ export const ProjectsApi = HttpApiGroup.make("projects")
 export const ApplicationApi = HttpApi.make("application").add(ProjectsApi).prefix("/api");
 ```
 
-Group and root files compose; endpoint files specify. Re-export through index files so server and clients import the same `ApplicationApi` value. A contract change is complete only after all affected handlers, callers, tests, and OpenAPI output agree with it.
+Group and root files compose; endpoint files specify. Re-export through index files so server and clients import the same `ApplicationApi` value. A contract change is complete only when affected handlers, callers, tests, and OpenAPI output agree.

@@ -1,10 +1,10 @@
 # Effect OTLP
 
-Read the installed Effect `AGENTS.md` and its observability guide first. The snippets below use `effect/http` and `effect/observability`, checked against installed source. Match the repository's installed exports and signatures instead of upgrading to fit this example. Preserve an existing `@effect/opentelemetry` integration when it already owns the runtime.
+Read the installed Effect `AGENTS.md` and its observability guide first. Match the repository's installed exports and signatures instead of upgrading to fit these snippets (`effect/http` and `effect/observability`). Preserve an existing `@effect/opentelemetry` integration if it already owns the runtime.
 
-## One shared exporter layer
+## Shared exporter layer
 
-This composition uses Effect's built-in OTLP exporters and JSON serialization. It does not require a Maple-specific SDK. Put it in the application's existing telemetry module and provide it at the composition root.
+Compose Effect's built-in OTLP exporters with JSON serialization (no Maple-specific SDK needed) in the app's telemetry module and provide it at the composition root:
 
 ```ts
 // telemetry.ts
@@ -21,13 +21,12 @@ export const ObservabilityLive = Layer.mergeAll(
 );
 ```
 
-Use the environment settings in [local Maple](local-maple.md). In this Effect version, `layerFromConfig` requires both an endpoint and `OTEL_TRACES_EXPORTER=otlp` / `OTEL_LOGS_EXPORTER=otlp` for the respective signals; omitting the exporter selection disables that signal. `OTEL_SDK_DISABLED=true` disables both. The base endpoint gains the signal path; `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` are complete URL overrides. `OTEL_SERVICE_NAME` identifies the application. Existing config providers and deployment bindings must supply these values in the actual runtime.
+- **Config variables:** Follow [local Maple](local-maple.md). `layerFromConfig` requires an endpoint plus `OTEL_TRACES_EXPORTER=otlp` or `OTEL_LOGS_EXPORTER=otlp` (omitting either disables that signal); `OTEL_SDK_DISABLED=true` disables both. The base endpoint appends signal paths, while `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT` and `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` override full URLs. `OTEL_SERVICE_NAME` sets the service name. Supply these through existing config providers and deployment bindings.
+- **Versions without `layerFromConfig`:** Compose `OtlpTracer.layer` and `OtlpLogger.layer` with the app's config service and full URLs matching installed option types. Pass auth headers through the existing secret mechanism only for sinks that require them.
 
-For versions without `layerFromConfig`, compose `OtlpTracer.layer` and `OtlpLogger.layer` using the app's config service and explicit full URLs. Match installed option types. Configure headers through the existing secret mechanism only for sinks that need them.
+## Minimal delivery check
 
-## A minimal delivery check
-
-Run this once through a Node development entrypoint after changing exporter wiring. It checks delivery and log correlation, not performance.
+Run once through a Node dev entrypoint after exporter wiring changes to verify delivery and log correlation (not performance):
 
 ```ts
 // telemetry-check.ts
@@ -43,6 +42,8 @@ const program = Effect.gen(function* () {
 NodeRuntime.runMain(program.pipe(Effect.provide(ObservabilityLive)));
 ```
 
-For real application operations, use named `Effect.fn` functions or `Effect.withSpan` at meaningful boundaries. Keep span names stable, add bounded attributes, and preserve the original error and interruption behavior. Keep the same telemetry layer alive across the application's service lifetimes; include service acquisition when startup is the question.
+## Runtime and lifecycle rules
 
-Let scope shutdown flush completed spans and logs. Await disposal of an owned `ManagedRuntime`; do not add sleeps or call `process.exit` to finish export. The Node example is not a Worker bootstrap: [Cloudflare](cloudflare.md) owns request/DO delivery lifetimes. Reuse existing logging rather than installing duplicate sinks, and add metrics export only when the measurement needs it.
+- **Application spans:** Use named `Effect.fn` or `Effect.withSpan` at meaningful boundaries with stable names and bounded attributes, preserving error and interruption behavior. Keep one telemetry layer alive across service lifetimes (include service acquisition when investigating startup).
+- **Clean flush:** Let scope shutdown flush spans and logs and await disposal of any owned `ManagedRuntime`. Never add sleeps or `process.exit` to force export.
+- **Scope limits:** This Node example is not a Worker bootstrap; [Cloudflare](cloudflare.md) owns request/DO delivery lifetimes. Reuse existing logging rather than installing duplicate sinks, and add metrics export only when measurements require it.

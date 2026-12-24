@@ -1,23 +1,19 @@
 # Default TypeScript repository
 
-Use this branch when establishing the stack's default Vite+ foundation. These defaults come from Dev Kit; preserve explicit user choices and established repository conventions. Adapt package boundaries to the requested product.
+Use this baseline (originating from Dev Kit) for the stack's default Vite+ foundation while preserving explicit user choices and existing repository conventions.
 
 ## Foundation
 
-- Use Bun as the package manager and declare its version through `packageManager`.
-- Use Vite+ as the command authority for install, format, lint, tests, typecheck, builds, and repository tasks. Read its installed documentation before choosing config keys or commands.
-- Keep `vite.config.ts`, TypeScript configs, lint plugins, ignore patterns, and task composition local and repository-owned.
-- Give formatting, linting, tests, and pure typechecking distinct commands, then compose them into one full validation task.
-- Make CI invoke the same repository commands developers use.
-- Keep generated files and vendored source in explicit tool ignores.
+- **Package manager:** Use Bun and pin its version via `packageManager`.
+- **Command authority:** Use Vite+ for install, format, lint, tests, typecheck, builds, and repository tasks; check its installed docs before picking config keys or commands.
+- **Local ownership:** Keep `vite.config.ts`, TypeScript configs, lint plugins, ignore patterns, and task composition local and repository-owned. Put generated files and vendored source in explicit tool ignores.
+- **Validation parity:** Expose distinct format, lint, test, and pure typecheck commands composed into one full validation task, and invoke the exact same commands in CI.
 
 ## TypeScript
 
-Build a root configuration around the repository's actual runtime targets and workspace graph. Let child packages inherit shared strictness while declaring only their environment-specific libraries, paths, and emitted output. Keep compiler plugins at the configuration level where their file globs are correct.
-
-When Effect TypeScript-Go is selected, install its commit-matched compiler and language service according to the installed Effect guidance. Materialize any required patch helper into a repository-owned script so installs never depend on Dev Kit. Enable `preferTypedSchemaDecoder` at `warning` severity in the Effect language-service diagnostics so already-typed inputs use the typed Schema decoder. The copied Dev Kit baseline was `@effect/tsgo@0.48.1` with `typescript@7.0.2`; resolve the compatible versions from current installed guidance rather than treating that snapshot as a permanent pin.
-
-Set `unknownRuleName` to `"error"` and these simplification diagnostics to `"warning"` (warnings block the compiler check by default):
+- **Config hierarchy:** Base the root config on actual runtime targets and the workspace graph. Child packages inherit shared strictness and declare only environment-specific libraries, paths, and emit settings. Place compiler plugins only where their file globs match.
+- **Effect TypeScript-Go:** Install the commit-matched compiler and language service per installed Effect guidance (the copied Dev Kit baseline was `@effect/tsgo@0.48.1` with `typescript@7.0.2`; resolve current compatible versions from installed guidance instead of pinning that snapshot). Materialize any required patch helper into a repo-owned script so installs never depend on Dev Kit.
+- **Language-service diagnostics:** Enable `preferTypedSchemaDecoder` at `"warning"` so already-typed inputs use the typed Schema decoder. Set `unknownRuleName` to `"error"` and these simplification diagnostics to `"warning"` (warnings block the compiler check by default):
 
 ```json
 {
@@ -36,14 +32,13 @@ Set `unknownRuleName` to `"error"` and these simplification diagnostics to `"war
 }
 ```
 
-Keep the smaller simplification rules at their default suggestion severity and `schemaSync` off; do not enable the global strict diagnostic preset. Retain `unsafeEffectTypeAssertion` as a warning. Apply suggested rewrites only when they preserve failure, interruption, and resource behavior.
-
-Keep `unstableApiUsage` and `experimentalApiUsage` at their default warning severity. Review reported APIs before adding project-specific exceptions through `allowedUnstableApis` or `allowedExperimentalApis`: allow only an intentional module/subtree or `package/module#export` API. Keep these lists empty in shared defaults so each consuming project explicitly chooses its unstable dependencies.
+- **Diagnostic limits:** Keep smaller simplification rules at default suggestion severity, leave `schemaSync` off, do not enable the global strict diagnostic preset, and retain `unsafeEffectTypeAssertion` as a warning. Apply suggested rewrites only when they preserve failure, interruption, and resource semantics.
+- **Unstable APIs:** Keep `unstableApiUsage` and `experimentalApiUsage` at default warning severity. Review reported APIs before adding project exceptions to `allowedUnstableApis` or `allowedExperimentalApis`, scoping each entry to an intentional module/subtree or `package/module#export`. Keep both lists empty in shared defaults so each consumer opts in explicitly.
 
 ## Workspaces
 
-Create a package only for a real deployable, reusable boundary, or independently validated unit. Give every package a narrow public surface and a pure typecheck task. Configure the root validation task to cover every workspace without hiding package failures behind a root-only compiler invocation.
+Create a package only for a real deployable, reusable boundary, or independently validated unit. Give each package a narrow public surface and a pure typecheck task, and ensure root validation runs every workspace rather than hiding failures behind a root-only compiler pass.
 
 ## Completion
 
-Run the full Vite+ validation and at least one real build or startup path. The result must contain no import from `@danieljvdm/dev-kit` and no command that needs the Dev Kit executable after setup.
+Run full Vite+ validation plus at least one real build or startup path. Confirm zero imports from `@danieljvdm/dev-kit` and zero commands requiring the Dev Kit executable.

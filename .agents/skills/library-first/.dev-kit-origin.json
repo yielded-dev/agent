@@ -2,11 +2,11 @@
   "version": 1,
   "selector": "library-first",
   "name": "library-first",
-  "baseDigest": "sha256:cfee219c8e78077b551ba231b36644799abbc1e54c60ff59f115e6a166f91d51",
+  "baseDigest": "sha256:3df1e63d1ce8d99aaf67b97845970b6f6302c1a6f7af8973f58c7a342475a042",
   "source": {
     "type": "git",
     "source": "dan-skills",
     "repository": "https://github.com/danieljvdm/skills.git",
-    "resolved": "0d50b6c37d3afb8b153dac6bff52e8ccac756cab"
+    "resolved": "afcea4132ca52386590e4701573d413788fac73b"
   }
 }
